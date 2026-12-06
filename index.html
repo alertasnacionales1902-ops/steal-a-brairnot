@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (function() {
+        try {
+          var origFetch = window.fetch;
+          var currentFetch = function() {
+            return (origFetch || window.fetch).apply(window, arguments);
+          };
+
+          if (typeof Window !== 'undefined' && Window.prototype) {
+            try {
+              var protoDesc = Object.getOwnPropertyDescriptor(Window.prototype, 'fetch');
+              if (!protoDesc || protoDesc.configurable) {
+                Object.defineProperty(Window.prototype, 'fetch', {
+                  configurable: true,
+                  enumerable: true,
+                  get: function() {
+                    return currentFetch;
+                  },
+                  set: function(fn) {
+                    currentFetch = fn;
+                  }
+                });
+              }
+            } catch (e) {}
+          }
+
+          try {
+            var winDesc = Object.getOwnPropertyDescriptor(window, 'fetch');
+            if (!winDesc || winDesc.configurable) {
+              Object.defineProperty(window, 'fetch', {
+                configurable: true,
+                enumerable: true,
+                get: function() {
+                  return currentFetch;
+                },
+                set: function(fn) {
+                  currentFetch = fn;
+                }
+              });
+            }
+          } catch (e) {}
+        } catch (err) {}
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Steal the Brainrot - Map Re-creation</title>
+    <meta name="description" content="Recreación 3D de Steal the Brainrot en Roblox con franja roja, Brainrots (Coconut, 67, Fishini Mechinini ETERNAL 1/1000), tienda de mejoras (Speed, Jump, SpeedxJump), panel de códigos y Admin Panel secreto." />
+    <meta property="og:title" content="Steal the Brainrot - Map Re-creation" />
+    <meta property="og:description" content="Recreación 3D de Steal the Brainrot en Roblox con franja roja, Brainrots (Coconut, 67, Fishini Mechinini ETERNAL 1/1000), tienda de mejoras (Speed, Jump, SpeedxJump), panel de códigos y Admin Panel secreto." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
