@@ -23,16 +23,10 @@ interface AccountModalProps {
   }) => void;
 }
 
-const STORAGE_ACCOUNTS_KEY = 'brainrot_game_accounts_v1';
-const STORAGE_CURRENT_USER_KEY = 'brainrot_current_active_user';
+const inMemoryAccounts: Record<string, SavedAccountData> = {};
 
 export const getSavedAccounts = (): Record<string, SavedAccountData> => {
-  try {
-    const raw = localStorage.getItem(STORAGE_ACCOUNTS_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
+  return inMemoryAccounts;
 };
 
 export const saveUserProgress = (
@@ -41,26 +35,20 @@ export const saveUserProgress = (
   brainrots: { type: BrainrotType; accumulatedCash?: number }[]
 ) => {
   if (!username) return;
-  try {
-    const accounts = getSavedAccounts();
-    const existing = accounts[username.toLowerCase()] || {
-      username,
-      password: '',
-      money: 100,
-      brainrots: [],
-      createdAt: Date.now(),
-    };
+  const key = username.toLowerCase();
+  const existing = inMemoryAccounts[key] || {
+    username,
+    password: '',
+    money: 100,
+    brainrots: [],
+    createdAt: Date.now(),
+  };
 
-    existing.money = money;
-    existing.brainrots = brainrots;
-    existing.lastLogin = Date.now();
+  existing.money = money;
+  existing.brainrots = brainrots;
+  existing.lastLogin = Date.now();
 
-    accounts[username.toLowerCase()] = existing;
-    localStorage.setItem(STORAGE_ACCOUNTS_KEY, JSON.stringify(accounts));
-    localStorage.setItem(STORAGE_CURRENT_USER_KEY, username);
-  } catch (err) {
-    console.error('Error saving user progress:', err);
-  }
+  inMemoryAccounts[key] = existing;
 };
 
 export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSubmit }) => {
@@ -168,11 +156,9 @@ export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSu
         lastLogin: Date.now(),
       };
       accounts[cleanUsername.toLowerCase()] = newAcc;
-      localStorage.setItem(STORAGE_ACCOUNTS_KEY, JSON.stringify(accounts));
-      localStorage.setItem(STORAGE_CURRENT_USER_KEY, cleanUsername);
 
       soundManager.playCoin();
-      setSuccessMsg(`¡Cuenta "${cleanUsername}" creada con éxito! Progreso guardado.`);
+      setSuccessMsg(`¡Cuenta "${cleanUsername}" lista! Entrando al menú de sala...`);
       setTimeout(() => {
         onSubmit({
           username: cleanUsername,
@@ -181,7 +167,7 @@ export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSu
           isAdmin: false,
           isAdminSkin: false,
         });
-      }, 600);
+      }, 450);
     } else {
       // Login mode
       const accounts = getSavedAccounts();
@@ -189,7 +175,7 @@ export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSu
       const existing = accounts[userKey];
 
       if (!existing) {
-        setError('No se encontró ninguna cuenta con este nombre. ¡Crea una nueva en "Crear Cuenta"!');
+        setError('No se encontró ninguna cuenta con este nombre en esta sesión. ¡Crea una en "Crear Cuenta"!');
         return;
       }
 
@@ -203,8 +189,6 @@ export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSu
       setSuccessMsg(`¡Bienvenido de nuevo, ${existing.username}!`);
       existing.lastLogin = Date.now();
       accounts[userKey] = existing;
-      localStorage.setItem(STORAGE_ACCOUNTS_KEY, JSON.stringify(accounts));
-      localStorage.setItem(STORAGE_CURRENT_USER_KEY, existing.username);
 
       setTimeout(() => {
         onSubmit({
@@ -214,7 +198,7 @@ export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSu
           isAdmin: !!existing.isAdmin,
           isAdminSkin: !!existing.isAdmin,
         });
-      }, 600);
+      }, 450);
     }
   };
 
@@ -249,7 +233,7 @@ export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSu
           {mode === 'register' ? 'Crear Cuenta' : 'Iniciar Sesión'}
         </h2>
         <p className="text-xs text-slate-300 text-center mb-4 mt-0.5 max-w-xs">
-          Guarda todo tu progreso (dinero, brainrots y nivel) en tu navegador.
+          Elige tu nombre para crear o unirte a una sala multijugador en red (Peer-to-Peer).
         </p>
 
         {/* Mode Switch Tabs */}
@@ -400,7 +384,7 @@ export const AccountCreationModal: React.FC<AccountModalProps> = ({ isOpen, onSu
 
         {/* Small footer tip */}
         <p className="text-[10px] text-slate-400 mt-3 text-center">
-          Todo tu dinero y brainrots se guardan localmente para tus próximas partidas.
+          Tras entrar podrás crear una sala o unirte con un código de 4 caracteres.
         </p>
       </div>
     </div>

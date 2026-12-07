@@ -124,8 +124,8 @@ export const ROULETTE_SLICES: RouletteSlice[] = [
 ];
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-const STORAGE_KEY_NEXT_SPIN = 'brainrot_daily_roulette_next_spin_ts';
-const STORAGE_KEY_LAST_DAY = 'brainrot_daily_roulette_last_day_str';
+let sessionNextSpinTs = 0;
+let sessionLastDayStr: string | null = null;
 
 export function formatCooldownHMS(ms: number): string {
   if (ms <= 0) return '00:00:00';
@@ -138,9 +138,8 @@ export function formatCooldownHMS(ms: number): string {
 
 export function recordRouletteSpinUsed(): void {
   const now = Date.now();
-  const todayStr = new Date(now).toISOString().slice(0, 10);
-  localStorage.setItem(STORAGE_KEY_LAST_DAY, todayStr);
-  localStorage.setItem(STORAGE_KEY_NEXT_SPIN, String(now + ONE_DAY_MS));
+  sessionLastDayStr = new Date(now).toISOString().slice(0, 10);
+  sessionNextSpinTs = now + ONE_DAY_MS;
 }
 
 export function getRouletteSpinState(): {
@@ -149,12 +148,10 @@ export function getRouletteSpinState(): {
   remainingMs: number;
 } {
   const now = Date.now();
-  const nextSpinRaw = localStorage.getItem(STORAGE_KEY_NEXT_SPIN);
-  const nextSpinTs = nextSpinRaw ? parseInt(nextSpinRaw, 10) : 0;
+  const nextSpinTs = sessionNextSpinTs;
   const todayStr = new Date(now).toISOString().slice(0, 10);
-  const lastDayStr = localStorage.getItem(STORAGE_KEY_LAST_DAY);
+  const lastDayStr = sessionLastDayStr;
 
-  // If spun within the last 24h OR already spun on today's calendar date
   if (nextSpinTs && now < nextSpinTs) {
     return {
       canSpin: false,
@@ -164,7 +161,6 @@ export function getRouletteSpinState(): {
   }
 
   if (lastDayStr === todayStr) {
-    // Calculate time remaining until midnight if nextSpinTs wasn't set
     const tomorrow = new Date(now);
     tomorrow.setHours(24, 0, 0, 0);
     return {

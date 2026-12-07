@@ -6,6 +6,16 @@ interface PlayerGuideModalProps {
   onClose: () => void;
 }
 
+let sessionPlayerGuideSeen = false;
+
+export function hasSeenPlayerGuide(): boolean {
+  return sessionPlayerGuideSeen;
+}
+
+export function markPlayerGuideSeen(): void {
+  sessionPlayerGuideSeen = true;
+}
+
 export const PlayerGuideModal: React.FC<PlayerGuideModalProps> = ({ isOpen, onClose }) => {
   const [activeTab, setActiveTab] = useState<'money' | 'controls' | 'map'>('money');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(true);
@@ -15,7 +25,7 @@ export const PlayerGuideModal: React.FC<PlayerGuideModalProps> = ({ isOpen, onCl
   const handleFinish = () => {
     soundManager.playClick();
     if (dontShowAgain) {
-      localStorage.setItem('brainrot_player_guide_seen', 'true');
+      markPlayerGuideSeen();
     }
     onClose();
   };

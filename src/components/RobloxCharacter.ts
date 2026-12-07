@@ -103,6 +103,7 @@ import {
   buildTocTocSahurModel,
   buildDinGoriGorgoniModel,
   buildTimerOctopusiModel,
+  buildSuperCannoneModel,
 } from './BrainrotModels';
 
 export class RobloxCharacter {
@@ -2609,6 +2610,7 @@ export class RobloxCharacter {
     else if (type === 'toc_toc_sahur') nodes = buildTocTocSahurModel(true);
     else if (type === 'din_gori_gorgoni') nodes = buildDinGoriGorgoniModel(true);
     else if (type === 'timer_octopusi') nodes = buildTimerOctopusiModel(true);
+    else if (type === 'super_cannone') nodes = buildSuperCannoneModel(true);
 
     if (nodes) {
       nodes.mainGroup.scale.set(0.65, 0.65, 0.65);

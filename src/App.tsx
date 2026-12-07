@@ -6,12 +6,13 @@ import { EmoteWheel, EMOTE_LIST } from './components/EmoteWheel';
 import { AccountCreationModal, saveUserProgress } from './components/AccountCreationModal';
 import { ShopModal, ShopItemId } from './components/ShopModal';
 import { CodeModal } from './components/CodeModal';
-import { PlayerGuideModal } from './components/PlayerGuideModal';
+import { PlayerGuideModal, hasSeenPlayerGuide } from './components/PlayerGuideModal';
 import { AdminPanelModal } from './components/AdminPanelModal';
 import { LocalMultiplayerModal, LocalPlayerInfo } from './components/LocalMultiplayerModal';
+import { RoomLobbyModal } from './components/RoomLobbyModal';
 import { SkinCustomizerModal } from './components/SkinCustomizerModal';
 import { AvatarCustomization, DEFAULT_AVATAR_CUSTOMIZATION } from './components/RobloxCharacter';
-import { RemotePlayer } from './components/MultiplayerManager';
+import { RemotePlayer, P2PConnectionState } from './components/MultiplayerManager';
 import { soundManager } from './components/AudioEffects';
 import { backgroundMusic } from './utils/BackgroundMusicManager';
 import { BrainrotEntity, BrainrotType, BRAINROT_TYPES, WaveMutationType, formatSimplifiedMoney } from './components/BrainrotEntity';
@@ -58,11 +59,22 @@ export default function App() {
   const isNameModalOpenRef = useRef(true);
   isNameModalOpenRef.current = isNameModalOpen;
 
-  // Player Money State: Defaults to 100€ free for new players as requested!
-  const [money, setMoney] = useState<number>(() => {
-    const saved = localStorage.getItem('brainrot_player_money');
-    return saved !== null ? parseInt(saved, 10) : 100;
+  // P2P Room Lobby Modal ("Menú de Sala" shown right after login/account creation)
+  const [isRoomLobbyOpen, setIsRoomLobbyOpen] = useState<boolean>(false);
+  const isRoomLobbyOpenRef = useRef(false);
+  isRoomLobbyOpenRef.current = isRoomLobbyOpen;
+
+  const [p2pConnectionState, setP2pConnectionState] = useState<P2PConnectionState>({
+    status: 'idle',
+    role: 'none',
+    roomCode: '',
+    peerCount: 0,
+    statusMessage: 'Sin sala activa',
+    errorMessage: null,
   });
+
+  // Player Money State: Defaults to 100€ free for new players (in-memory, no localStorage)
+  const [money, setMoney] = useState<number>(100);
   const moneyRef = useRef(money);
   moneyRef.current = money;
 
@@ -251,21 +263,11 @@ export default function App() {
   const isSkinModalOpenRef = useRef(false);
   isSkinModalOpenRef.current = isSkinModalOpen;
 
-  const [avatarCustomization, setAvatarCustomization] = useState<AvatarCustomization>(() => {
-    try {
-      const saved = localStorage.getItem('brainrot_avatar_customization');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
-    return DEFAULT_AVATAR_CUSTOMIZATION;
-  });
+  const [avatarCustomization, setAvatarCustomization] = useState<AvatarCustomization>(DEFAULT_AVATAR_CUSTOMIZATION);
   const avatarCustomizationRef = useRef(avatarCustomization);
   avatarCustomizationRef.current = avatarCustomization;
 
-  const [playerSkin, setPlayerSkin] = useState<string>(() => {
-    return localStorage.getItem('brainrot_player_skin') || 'classic_noob';
-  });
+  const [playerSkin, setPlayerSkin] = useState<string>('classic_noob');
   const playerSkinRef = useRef(playerSkin);
   playerSkinRef.current = playerSkin;
 
@@ -284,9 +286,7 @@ export default function App() {
   activeToolItemRef.current = activeToolItem;
 
   // Exclusive Event Item: Aqua Slap (Unlocked via Daily Roulette)
-  const [hasAquaSlap, setHasAquaSlap] = useState<boolean>(() => {
-    return localStorage.getItem('brainrot_has_aqua_slap') === 'true';
-  });
+  const [hasAquaSlap, setHasAquaSlap] = useState<boolean>(false);
   const hasAquaSlapRef = useRef(hasAquaSlap);
   hasAquaSlapRef.current = hasAquaSlap;
 
@@ -354,7 +354,7 @@ export default function App() {
     if (isAqua) {
       soundManager.playAquaSlap();
     }
-    const res = sceneRef.current.swingBat();
+    const res = sceneRef.current.swingBat(isAqua ? 'aqua_slap' : 'bat');
     if (res?.hitPlayerName) {
       setInteractionNotice(
         isAqua
@@ -532,16 +532,28 @@ export default function App() {
 
     setIsNameModalOpen(false);
     isNameModalOpenRef.current = false;
+
+    // Open the P2P Room Lobby right after login/account creation!
+    setIsRoomLobbyOpen(true);
+    isRoomLobbyOpenRef.current = true;
     if (sceneRef.current) {
-      sceneRef.current.isLoginCornerCamera = false;
+      sceneRef.current.isLoginCornerCamera = true;
     }
 
     // Start background music automatically
     backgroundMusic.resumeContext();
+  }, []);
 
-    // First time entry check for Player Guide
-    const hasSeenGuide = localStorage.getItem('brainrot_player_guide_seen');
-    if (!hasSeenGuide) {
+  const handleEnterGameFromLobby = useCallback(() => {
+    setIsRoomLobbyOpen(false);
+    isRoomLobbyOpenRef.current = false;
+    if (sceneRef.current) {
+      sceneRef.current.isLoginCornerCamera = false;
+      const mp = sceneRef.current.getMultiplayerManager();
+      mp?.reportLocalScore(moneyRef.current, sceneRef.current.playerBase?.getTotalIncomePerSec() || 0);
+    }
+
+    if (!hasSeenPlayerGuide()) {
       setTimeout(() => {
         setIsGuideOpen(true);
       }, 250);
@@ -554,6 +566,48 @@ export default function App() {
     }
   }, []);
 
+  const handleCreateRoom = useCallback(async () => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const mp = scene.getMultiplayerManager();
+    const isAdm = isAdminTagRef.current;
+    const chosenSkin = isAdm ? 'admin' : playerSkinRef.current || 'classic_noob';
+    await mp.createRoom({
+      name: playerNameRef.current || 'Anfitrión',
+      skin: chosenSkin,
+      isAdmin: isAdm,
+      x: scene.character.position.x,
+      y: scene.character.position.y,
+      z: scene.character.position.z,
+      yaw: scene.character.group.rotation.y,
+      money: moneyRef.current,
+      incomePerSec: scene.playerBase?.getTotalIncomePerSec() || 0,
+    });
+  }, []);
+
+  const handleJoinRoom = useCallback(async (code: string) => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    const mp = scene.getMultiplayerManager();
+    const isAdm = isAdminTagRef.current;
+    const chosenSkin = isAdm ? 'admin' : playerSkinRef.current || 'classic_noob';
+    await mp.joinRoom(code, {
+      name: playerNameRef.current || 'Invitado',
+      skin: chosenSkin,
+      isAdmin: isAdm,
+      x: scene.character.position.x,
+      y: scene.character.position.y,
+      z: scene.character.position.z,
+      yaw: scene.character.group.rotation.y,
+      money: moneyRef.current,
+      incomePerSec: scene.playerBase?.getTotalIncomePerSec() || 0,
+    });
+  }, []);
+
+  const handleResetRoomConnection = useCallback(() => {
+    sceneRef.current?.getMultiplayerManager()?.disconnectRoom();
+  }, []);
+
   const handleOpenGuide = useCallback(() => {
     if (document.pointerLockElement) {
       document.exitPointerLock?.();
@@ -562,30 +616,35 @@ export default function App() {
     setIsGuideOpen(true);
   }, []);
 
-  // Auto-save user money and brainrots progress to localStorage
+  // Auto-sync user money, score and brainrots in memory and over P2P
   useEffect(() => {
     if (!playerName || isNameModalOpen) return;
 
-    const saveCurrent = () => {
+    const syncCurrent = () => {
       if (!playerName) return;
       const brs = sceneRef.current ? sceneRef.current.getPlayerBaseBrainrots() : [];
       saveUserProgress(playerName, moneyRef.current, brs);
       if (sceneRef.current && sceneRef.current.playerBase) {
-        sceneRef.current.getMultiplayerManager()?.sendBaseBrainrots(
+        const mp = sceneRef.current.getMultiplayerManager();
+        mp?.sendBaseBrainrots(
           sceneRef.current.playerBase.id,
           sceneRef.current.playerBase.getSavedBrainrots()
         );
+        mp?.reportLocalScore(moneyRef.current, sceneRef.current.playerBase.getTotalIncomePerSec());
       }
     };
 
-    const interval = setInterval(saveCurrent, 3500);
-    window.addEventListener('beforeunload', saveCurrent);
+    const interval = setInterval(syncCurrent, 3500);
     return () => {
       clearInterval(interval);
-      window.removeEventListener('beforeunload', saveCurrent);
-      saveCurrent();
+      syncCurrent();
     };
   }, [playerName, isNameModalOpen]);
+
+  // Immediately report score changes (money / incomePerSec) to PeerJS Host
+  useEffect(() => {
+    sceneRef.current?.getMultiplayerManager()?.reportLocalScore(money, incomePerSec);
+  }, [money, incomePerSec]);
 
   const handleOpenShop = useCallback(() => {
     if (document.pointerLockElement) {
@@ -607,6 +666,7 @@ export default function App() {
           !isAdminPanelOpenRef.current &&
           !isEmoteWheelOpenRef.current &&
           !isNameModalOpenRef.current &&
+          !isRoomLobbyOpenRef.current &&
           !isMultiplayerModalOpenRef.current
         ) {
           containerRef.current?.requestPointerLock?.();
@@ -631,7 +691,6 @@ export default function App() {
   const handleSelectSkin = useCallback((skinId: string) => {
     setPlayerSkin(skinId);
     playerSkinRef.current = skinId;
-    localStorage.setItem('brainrot_player_skin', skinId);
     if (sceneRef.current) {
       sceneRef.current.setSkin(skinId);
     }
@@ -643,11 +702,9 @@ export default function App() {
   const handleSaveAvatarCustomization = useCallback((config: AvatarCustomization) => {
     setAvatarCustomization(config);
     avatarCustomizationRef.current = config;
-    localStorage.setItem('brainrot_avatar_customization', JSON.stringify(config));
     const skinString = `custom:${JSON.stringify(config)}`;
     setPlayerSkin(skinString);
     playerSkinRef.current = skinString;
-    localStorage.setItem('brainrot_player_skin', skinString);
 
     if (sceneRef.current) {
       sceneRef.current.character.applyAvatarCustomization(config);
@@ -943,7 +1000,6 @@ export default function App() {
     setMoney((prev) => {
       const next = Math.max(0, prev - cost);
       moneyRef.current = next;
-      localStorage.setItem('brainrot_player_money', next.toString());
       return next;
     });
 
@@ -1153,7 +1209,6 @@ export default function App() {
     const val = Math.max(0, isFinite(newAmount) ? newAmount : 0);
     setMoney(val);
     moneyRef.current = val;
-    localStorage.setItem('brainrot_player_money', val.toString());
     if (playerNameRef.current) {
       const brs = sceneRef.current ? sceneRef.current.getPlayerBaseBrainrots() : [];
       saveUserProgress(playerNameRef.current, val, brs);
@@ -1167,7 +1222,6 @@ export default function App() {
     setMoney((prev) => {
       const next = Math.max(0, (isFinite(prev) ? prev : 0) + (isFinite(amount) ? amount : 0));
       moneyRef.current = next;
-      localStorage.setItem('brainrot_player_money', next.toString());
       if (playerNameRef.current) {
         const brs = sceneRef.current ? sceneRef.current.getPlayerBaseBrainrots() : [];
         saveUserProgress(playerNameRef.current, next, brs);
@@ -1254,13 +1308,17 @@ export default function App() {
       return;
     }
 
+    // Ensure Host has our exact up-to-date cash before processing action:buyConveyorBrainrot
+    sceneRef.current
+      .getMultiplayerManager()
+      ?.reportLocalScore(currentMoney, sceneRef.current.playerBase?.getTotalIncomePerSec() || 0);
+
     const bought = sceneRef.current.buyBrainrot(target);
     if (bought) {
       if (!isContesting) {
         setMoney((prev) => {
           const next = Math.max(0, prev - price);
           moneyRef.current = next;
-          localStorage.setItem('brainrot_player_money', next.toString());
           if (playerNameRef.current) {
             const brs = sceneRef.current ? sceneRef.current.getPlayerBaseBrainrots() : [];
             saveUserProgress(playerNameRef.current, next, brs);
@@ -1294,7 +1352,6 @@ export default function App() {
       setMoney((prev) => {
         const next = (isFinite(prev) ? prev : 0) + collected;
         moneyRef.current = next;
-        localStorage.setItem('brainrot_player_money', next.toString());
         if (playerNameRef.current) {
           const brs = sceneRef.current ? sceneRef.current.getPlayerBaseBrainrots() : [];
           saveUserProgress(playerNameRef.current, next, brs);
@@ -1313,7 +1370,7 @@ export default function App() {
   const handleCollectPedestalCashRef = useRef(handleCollectPedestalCash);
   handleCollectPedestalCashRef.current = handleCollectPedestalCash;
 
-  // Selling a Brainrot from the player's base pedestal (User request: "tambien,añade que puedas vender el brainrot de tu base.")
+  // Selling a Brainrot from the player's base pedestal
   const handleSellBrainrot = useCallback(() => {
     if (!sceneRef.current) return;
     const res = sceneRef.current.sellNearbyBrainrot();
@@ -1321,7 +1378,6 @@ export default function App() {
       setMoney((prev) => {
         const next = (isFinite(prev) ? prev : 0) + res.refund;
         moneyRef.current = next;
-        localStorage.setItem('brainrot_player_money', next.toString());
         if (playerNameRef.current) {
           const brs = sceneRef.current ? sceneRef.current.getPlayerBaseBrainrots() : [];
           saveUserProgress(playerNameRef.current, next, brs);
@@ -1338,7 +1394,7 @@ export default function App() {
   const handleSellBrainrotRef = useRef(handleSellBrainrot);
   handleSellBrainrotRef.current = handleSellBrainrot;
 
-  // Daily Roulette Prize Handler ("Y que ponga un mensaje de 'has ganado (objeto/premio)'")
+  // Daily Roulette Prize Handler
   const handleRoulettePrizeWon = useCallback(
     (prize: RouletteSlice) => {
       setRouletteStatus(getRouletteSpinState());
@@ -1355,7 +1411,6 @@ export default function App() {
         case 'aqua_slap': {
           setHasAquaSlap(true);
           hasAquaSlapRef.current = true;
-          localStorage.setItem('brainrot_has_aqua_slap', 'true');
           setActiveToolItem('aqua_slap');
           soundManager.playAquaSlap();
           handleAddMoney(15000, '🎉 ¡Has ganado Aqua Slap (Arma Exclusiva + 15.000 €)!');
@@ -1499,19 +1554,10 @@ export default function App() {
     if (!containerRef.current) return;
 
     const scene = new MapScene(containerRef.current, DEFAULT_CONFIG);
-    scene.isLoginCornerCamera = isNameModalOpenRef.current;
+    scene.isLoginCornerCamera = isNameModalOpenRef.current || isRoomLobbyOpenRef.current;
     sceneRef.current = scene;
 
-    // Apply saved custom avatar skin if present
-    const savedCustom = localStorage.getItem('brainrot_avatar_customization');
-    if (savedCustom) {
-      try {
-        const parsed = JSON.parse(savedCustom);
-        scene.character.applyAvatarCustomization(parsed);
-      } catch (e) {
-        console.warn('Failed to parse avatar customization:', e);
-      }
-    } else if (playerSkinRef.current) {
+    if (playerSkinRef.current) {
       scene.setSkin(playerSkinRef.current);
     }
 
@@ -1621,6 +1667,20 @@ export default function App() {
       setRareSpawnNotice(msg);
       if (rareSpawnTimerRef.current) clearTimeout(rareSpawnTimerRef.current);
       rareSpawnTimerRef.current = window.setTimeout(() => setRareSpawnNotice(null), 4500);
+      if (scene.getMultiplayerManager()?.isHost()) {
+        scene.getMultiplayerManager().broadcastRareSpawnAlert(msg);
+      }
+    };
+
+    // Show clear notification when another player buys a brainrot from the shared carpa
+    scene.onConveyorBuyNotice = (buyerName, brainrotName, _targetBaseId, isContesting) => {
+      if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+      setInteractionNotice(
+        isContesting
+          ? `⚔️ ¡${buyerName} reclamó ${brainrotName} y va hacia su base!`
+          : `🛒 ¡${buyerName} compró ${brainrotName} de la carpa!`
+      );
+      noticeTimerRef.current = window.setTimeout(() => setInteractionNotice(null), 3500);
     };
 
     // Dramatic entrance for any natural Eternal / GOAT / Absolute brainrot
@@ -1714,6 +1774,32 @@ export default function App() {
       };
 
       mp.onPlayersUpdated = updatePlayersList;
+      mp.onConnectionStateChanged = (nextState) => {
+        setP2pConnectionState(nextState);
+        if (!isRoomLobbyOpenRef.current && !isNameModalOpenRef.current) {
+          if (nextState.status === 'ready') {
+            if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+            setInteractionNotice(`✅ ${nextState.statusMessage}`);
+            noticeTimerRef.current = window.setTimeout(() => setInteractionNotice(null), 4000);
+          } else if (nextState.status === 'error' || nextState.status === 'disconnected') {
+            if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+            setInteractionNotice(`⚠️ ${nextState.errorMessage || nextState.statusMessage}`);
+            noticeTimerRef.current = window.setTimeout(() => setInteractionNotice(null), 5000);
+          }
+        }
+      };
+      mp.onAuthoritativeScoreSync = (data) => {
+        setMoney(data.money);
+        moneyRef.current = data.money;
+        if (typeof data.incomePerSec === 'number') {
+          setIncomePerSec(data.incomePerSec);
+        }
+        if (data.notice) {
+          if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+          setInteractionNotice(data.notice);
+          noticeTimerRef.current = window.setTimeout(() => setInteractionNotice(null), 3500);
+        }
+      };
       updatePlayersList(mp.getRemotePlayers());
 
       // Trade events
@@ -1877,7 +1963,6 @@ export default function App() {
           const bonus = 15;
           const next = prev + bonus;
           moneyRef.current = next;
-          localStorage.setItem('brainrot_player_money', next.toString());
           return next;
         });
         setInteractionNotice(`⭐ ¡Cobraste +15€ en TU BASE!`);
@@ -1888,7 +1973,6 @@ export default function App() {
           setMoney((prev) => {
             const next = (isFinite(prev) ? prev : 0) + collected;
             moneyRef.current = next;
-            localStorage.setItem('brainrot_player_money', next.toString());
             if (playerNameRef.current) {
               const brs = sceneRef.current ? sceneRef.current.getPlayerBaseBrainrots() : [];
               saveUserProgress(playerNameRef.current, next, brs);
@@ -2107,7 +2191,7 @@ export default function App() {
       }
 
       // Update scene & physics
-      scene.isLoginCornerCamera = isNameModalOpenRef.current;
+      scene.isLoginCornerCamera = isNameModalOpenRef.current || isRoomLobbyOpenRef.current;
       scene.update(delta, { x: finalX, z: finalZ }, activeSprinting);
 
       // Check sitting & bench status
@@ -2398,6 +2482,7 @@ export default function App() {
       // Don't turn camera when name modal, emote wheel, shop, code, admin or multiplayer modal is open
       if (
         isNameModalOpenRef.current ||
+        isRoomLobbyOpenRef.current ||
         isEmoteWheelOpenRef.current ||
         isShopOpenRef.current ||
         isCodeModalOpenRef.current ||
@@ -2520,6 +2605,7 @@ export default function App() {
       // Lock pointer on click for seamless 360 camera feel if modals are closed and not currently dancing
       if (
         !isNameModalOpenRef.current &&
+        !isRoomLobbyOpenRef.current &&
         !isEmoteWheelOpenRef.current &&
         !isShopOpenRef.current &&
         !isCodeModalOpenRef.current &&
@@ -2560,7 +2646,7 @@ export default function App() {
 
   // Build real server players list (NO fake/invented players!)
   const serverPlayersList = (() => {
-    const remote = connectedPlayers.filter((p) => !p.isLocal);
+    const remote = connectedPlayers.filter((p) => !p.isSelf);
     const list = [
       {
         id: 'local_player',
@@ -2601,18 +2687,21 @@ export default function App() {
 
   return (
     <div id="app-root" className="relative w-screen h-screen overflow-hidden bg-slate-950 select-none">
-      {/* 3D WebGL Canvas Container (blurred corner view while on Create Account screen) */}
+      {/* 3D WebGL Canvas Container (blurred corner view while on Create Account or Room Lobby screen) */}
       <div
         id="three-canvas-container"
         ref={containerRef}
         className={`w-full h-full cursor-crosshair transition-all duration-500 ${
-          isNameModalOpen ? 'blur-[6px] scale-[1.03] brightness-90' : 'blur-0 scale-100'
+          isNameModalOpen || isRoomLobbyOpen ? 'blur-[6px] scale-[1.03] brightness-90' : 'blur-0 scale-100'
         }`}
       />
 
-      {/* Clean Controls Instructions & Player Overlay & Money HUD (hidden while on Create Account screen) */}
-      {!isNameModalOpen && (
+      {/* Clean Controls Instructions & Player Overlay & Money HUD (hidden while on Create Account / Room Lobby screen) */}
+      {!isNameModalOpen && !isRoomLobbyOpen && (
         <MapUI
+          onOpenMultiplayer={handleOpenMultiplayer}
+          roomCode={p2pConnectionState.roomCode}
+          p2pStatus={p2pConnectionState.status}
           onToggleChat={handleToggleChat}
           isChatOpen={isChatOpen}
           onCloseChat={handleCloseChat}
@@ -2658,7 +2747,9 @@ export default function App() {
                   cost: nearbyBrainrot.data.price,
                   income: nearbyBrainrot.data.incomePerSec,
                   icon:
-                    nearbyBrainrot.data.id === 'timer_octopusi'
+                    nearbyBrainrot.data.id === 'super_cannone'
+                      ? '💣'
+                      : nearbyBrainrot.data.id === 'timer_octopusi'
                       ? '🐙'
                       : nearbyBrainrot.data.id === 'din_gori_gorgoni'
                       ? '🪖'
@@ -2751,10 +2842,22 @@ export default function App() {
         characterName={playerName || 'Jugador'}
       />
 
-      {/* Account Creation / Login Modal (with Roblox Canvas Background & Progress Persistence) */}
+      {/* Account Creation / Login Modal */}
       <AccountCreationModal
         isOpen={isNameModalOpen}
         onSubmit={handleAccountSubmit}
+      />
+
+      {/* PeerJS P2P Room Lobby Modal ("Menú de Sala" right after login/account creation) */}
+      <RoomLobbyModal
+        isOpen={isRoomLobbyOpen}
+        playerName={playerName}
+        isAdmin={isAdminTag}
+        connectionState={p2pConnectionState}
+        onCreateRoom={handleCreateRoom}
+        onJoinRoom={handleJoinRoom}
+        onEnterGame={handleEnterGameFromLobby}
+        onResetConnection={handleResetRoomConnection}
       />
 
       {/* Circular Emote Wheel Popup (Triggered when B is held > 0.50s) */}
@@ -2840,13 +2943,19 @@ export default function App() {
         onApplyMutation={handleAdminApplyMutation}
       />
 
-      {/* Local Multiplayer & Skins Modal */}
+      {/* P2P Multiplayer & Skins Modal */}
       <LocalMultiplayerModal
         isOpen={isMultiplayerModalOpen}
         onClose={handleCloseMultiplayer}
-        connectedPlayers={connectedPlayers}
+        players={connectedPlayers}
         currentSkin={playerSkin}
         onSelectSkin={handleSelectSkin}
+        isAdmin={isAdminTag}
+        connectionState={p2pConnectionState}
+        onOpenRoomLobby={() => {
+          setIsRoomLobbyOpen(true);
+          isRoomLobbyOpenRef.current = true;
+        }}
       />
 
       {/* Touch Camera & Mobile Assistance Controls */}
@@ -2891,6 +3000,7 @@ export default function App() {
         onOpenEmotes={handleOpenEmotes}
         isModalOpen={
           isNameModalOpen ||
+          isRoomLobbyOpen ||
           isGuideOpen ||
           isShopOpen ||
           isCodeModalOpen ||

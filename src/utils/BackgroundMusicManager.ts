@@ -13,10 +13,7 @@ interface MusicState {
   hasCustomNormalTrack: boolean;
 }
 
-const STORAGE_KEY_VOLUME = 'brainrot_bgm_volume';
-const STORAGE_KEY_MUTED = 'brainrot_bgm_muted';
-const IDB_STORE_NAME = 'brainrot_audio_store';
-const IDB_KEY_NORMAL = 'normal_sala_track';
+// Session-only audio settings (no localStorage)
 
 export class BackgroundMusicManager {
   private normalAudio: HTMLAudioElement | null = null;
@@ -46,22 +43,6 @@ export class BackgroundMusicManager {
 
   constructor() {
     if (typeof window !== 'undefined') {
-      const savedVol = localStorage.getItem(STORAGE_KEY_VOLUME);
-      if (savedVol !== null) {
-        const parsed = parseFloat(savedVol);
-        if (!isNaN(parsed) && parsed >= 0 && parsed <= 1) {
-          this.volume = parsed;
-        }
-      }
-
-      const savedMuted = localStorage.getItem(STORAGE_KEY_MUTED);
-      if (savedMuted !== null) {
-        this.isMuted = savedMuted === 'true';
-      }
-
-      // Check IndexedDB for any previously loaded custom normal track
-      this.loadSavedCustomTrack();
-
       // Listen for first user interaction to resume audio if blocked by autoplay
       const unlockAudio = () => {
         this.resumeContext();
@@ -239,9 +220,6 @@ export class BackgroundMusicManager {
 
   public setVolume(vol: number) {
     this.volume = Math.max(0, Math.min(1, vol));
-    try {
-      localStorage.setItem(STORAGE_KEY_VOLUME, this.volume.toString());
-    } catch {}
 
     const active = this.currentMode === 'cheese' ? this.cheeseAudio : this.normalAudio;
     if (active && !this.isMuted) {
@@ -252,9 +230,6 @@ export class BackgroundMusicManager {
 
   public toggleMute(): boolean {
     this.isMuted = !this.isMuted;
-    try {
-      localStorage.setItem(STORAGE_KEY_MUTED, this.isMuted.toString());
-    } catch {}
 
     if (this.isMuted) {
       if (this.cheeseAudio) this.cheeseAudio.volume = 0;
@@ -287,73 +262,9 @@ export class BackgroundMusicManager {
         }
       }
 
-      // Persist in IndexedDB
-      await this.saveCustomTrackToIDB(file);
       this.notifyState();
     } catch (err) {
       console.warn('Failed to set custom audio file:', err);
-    }
-  }
-
-  private async saveCustomTrackToIDB(file: File) {
-    return new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open('brainrot_db', 1);
-      req.onupgradeneeded = () => {
-        const db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
-          db.createObjectStore(IDB_STORE_NAME);
-        }
-      };
-      req.onsuccess = () => {
-        const db = req.result;
-        const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
-        const store = tx.objectStore(IDB_STORE_NAME);
-        store.put({ blob: file, name: file.name }, IDB_KEY_NORMAL);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      };
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  private async loadSavedCustomTrack() {
-    try {
-      const fileData = await new Promise<{ blob: Blob; name: string } | null>((resolve) => {
-        const req = indexedDB.open('brainrot_db', 1);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
-            db.createObjectStore(IDB_STORE_NAME);
-          }
-        };
-        req.onsuccess = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
-            resolve(null);
-            return;
-          }
-          const tx = db.transaction(IDB_STORE_NAME, 'readonly');
-          const store = tx.objectStore(IDB_STORE_NAME);
-          const getReq = store.get(IDB_KEY_NORMAL);
-          getReq.onsuccess = () => resolve(getReq.result || null);
-          getReq.onerror = () => resolve(null);
-        };
-        req.onerror = () => resolve(null);
-      });
-
-      if (fileData && fileData.blob) {
-        this.customNormalUrl = URL.createObjectURL(fileData.blob);
-        this.customNormalTitle = fileData.name;
-        if (this.normalAudio) {
-          this.normalAudio.src = this.customNormalUrl;
-          if (this.currentMode === 'normal' && !this.isMuted) {
-            this.normalAudio.play().catch(() => {});
-          }
-        }
-        this.notifyState();
-      }
-    } catch {
-      // Ignore idb load error
     }
   }
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { soundManager } from './AudioEffects';
+import { P2PConnectionState } from './MultiplayerManager';
 
 export interface LocalPlayerInfo {
   id: string;
@@ -17,6 +18,8 @@ interface LocalMultiplayerModalProps {
   onSelectSkin: (skinId: string) => void;
   players: LocalPlayerInfo[];
   isAdmin?: boolean;
+  connectionState?: P2PConnectionState;
+  onOpenRoomLobby?: () => void;
 }
 
 export interface SkinOption {
@@ -88,59 +91,61 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
   onSelectSkin,
   players,
   isAdmin = false,
+  connectionState,
+  onOpenRoomLobby,
 }) => {
   const [activeTab, setActiveTab] = useState<'lobby' | 'skins'>('lobby');
-  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleCopyLink = () => {
-    try {
-      navigator.clipboard.writeText(window.location.href);
-      setCopiedLink(true);
-      soundManager.playCoin();
-      setTimeout(() => setCopiedLink(false), 2500);
-    } catch {
-      // Fallback
-      setCopiedLink(true);
-      setTimeout(() => setCopiedLink(false), 2500);
-    }
-  };
+  const roomCode = connectionState?.roomCode || '';
+  const role = connectionState?.role || 'none';
+  const status = connectionState?.status || 'idle';
+  const isError = status === 'error' || status === 'disconnected';
+  const isReady = status === 'ready';
 
-  const handleOpenSecondPlayerTab = () => {
-    soundManager.playClick();
-    window.open(window.location.href, '_blank');
+  const handleCopyRoomCode = () => {
+    if (!roomCode) return;
+    try {
+      navigator.clipboard?.writeText(roomCode);
+    } catch (_) {}
+    setCopiedCode(true);
+    soundManager.playCoin();
+    window.setTimeout(() => setCopiedCode(false), 2200);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border-2 border-emerald-500/70 shadow-[0_0_50px_rgba(16,185,129,0.35)] rounded-3xl p-6 text-white flex flex-col select-none">
-        
         {/* Header */}
         <div className="flex items-center justify-between border-b border-emerald-500/30 pb-4 mb-4">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-2xl shadow-lg border border-emerald-300">
-              👥
+              🌐
             </div>
             <div>
               <h2 className="text-xl font-black text-white uppercase tracking-wider flex items-center gap-2">
-                <span>Juego Multijugador Local</span>
-                <span className="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-2 py-0.5 rounded-full font-bold">
-                  EN LÍNEA
-                </span>
+                <span>Multijugador P2P (WebRTC)</span>
+                {roomCode && (
+                  <span className="text-[11px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-2 py-0.5 rounded-md font-black">
+                    SALA {roomCode}
+                  </span>
+                )}
               </h2>
               <p className="text-xs text-slate-300 font-medium">
-                Conecta amigos en la misma red local, cámbiate de skin y disfruta juntos
+                Conexión directa entre dispositivos mediante PeerJS sin servidores locales
               </p>
             </div>
           </div>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playClick();
               onClose();
             }}
-            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-all cursor-pointer font-bold"
+            className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-all cursor-pointer font-bold shrink-0"
           >
             ✕
           </button>
@@ -149,26 +154,28 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
         {/* Navigation Tabs */}
         <div className="flex gap-2 mb-5 bg-slate-950/70 p-1.5 rounded-2xl border border-slate-800">
           <button
+            type="button"
             onClick={() => {
               soundManager.playClick();
               setActiveTab('lobby');
             }}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${
+            className={`flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap ${
               activeTab === 'lobby'
                 ? 'bg-emerald-500 text-slate-950 shadow-md'
                 : 'text-slate-400 hover:text-white hover:bg-white/5'
             }`}
           >
-            <span>🌐</span>
-            <span>SALA LOCAL ({players.length} JUGADOR{players.length !== 1 ? 'ES' : ''})</span>
+            <span>📡</span>
+            <span>SALA P2P ({players.length} JUGADOR{players.length !== 1 ? 'ES' : ''})</span>
           </button>
 
           <button
+            type="button"
             onClick={() => {
               soundManager.playClick();
               setActiveTab('skins');
             }}
-            className={`flex-1 py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${
+            className={`flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap ${
               activeTab === 'skins'
                 ? 'bg-emerald-500 text-slate-950 shadow-md'
                 : 'text-slate-400 hover:text-white hover:bg-white/5'
@@ -179,40 +186,66 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
           </button>
         </div>
 
-        {/* Tab 1: Local Multiplayer Lobby */}
+        {/* Tab 1: P2P Room Status */}
         {activeTab === 'lobby' && (
           <div className="space-y-4">
-            {/* Connection Status Box */}
-            <div className="bg-slate-950/70 border border-emerald-500/30 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="relative flex h-3.5 w-3.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+            {/* Real PeerJS Connection Status Box */}
+            <div
+              className={`rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border ${
+                isError
+                  ? 'bg-rose-950/60 border-rose-500/70'
+                  : isReady
+                  ? 'bg-emerald-950/50 border-emerald-400/70'
+                  : 'bg-slate-950/70 border-sky-500/40'
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <span className="text-xl shrink-0" aria-hidden="true">
+                  {isError ? '⚠️' : isReady ? '✅' : '📡'}
                 </span>
                 <div>
-                  <div className="text-xs font-black text-white">Servidor Local Conectado</div>
-                  <div className="text-[11px] text-slate-400">
-                    Sincronización en tiempo real vía WebSockets activa
+                  <div className="text-xs font-black text-white uppercase tracking-wide">
+                    {isError
+                      ? 'Error o Desconexión P2P'
+                      : isReady
+                      ? '¡Conexión Lista Para Empezar!'
+                      : role === 'host'
+                      ? `Sala ${roomCode} · Esperando Invitado`
+                      : 'Sin Sala Activa'}
+                  </div>
+                  <div className="text-[11px] text-slate-300 mt-0.5">
+                    {connectionState?.errorMessage ||
+                      connectionState?.statusMessage ||
+                      'Abre el Menú de Sala para crear o unirte a una partida en red.'}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleCopyLink}
-                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/40 hover:border-emerald-400 text-emerald-300 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-1.5"
-                >
-                  <span>📋</span>
-                  <span>{copiedLink ? '¡Enlace Copiado!' : 'Copiar Enlace Local'}</span>
-                </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {roomCode && (
+                  <button
+                    type="button"
+                    onClick={handleCopyRoomCode}
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/40 text-emerald-300 text-xs font-bold transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>📋</span>
+                    <span>{copiedCode ? '¡Copiado!' : `Código: ${roomCode}`}</span>
+                  </button>
+                )}
 
-                <button
-                  onClick={handleOpenSecondPlayerTab}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black transition-all active:scale-95 cursor-pointer flex items-center gap-1.5 shadow-md"
-                >
-                  <span>🚀</span>
-                  <span>Abrir 2º Jugador</span>
-                </button>
+                {onOpenRoomLobby && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundManager.playClick();
+                      onClose();
+                      onOpenRoomLobby();
+                    }}
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition-all active:scale-95 cursor-pointer whitespace-nowrap shadow-md"
+                  >
+                    Cambiar / Sala P2P
+                  </button>
+                )}
               </div>
             </div>
 
@@ -221,10 +254,10 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-xs font-black text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
                   <span>🎮</span>
-                  <span>Jugadores Conectados en este Servidor</span>
+                  <span>Jugadores en esta Sala P2P</span>
                 </h3>
-                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  {players.length} online
+                <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+                  {players.length} conectado{players.length !== 1 ? 's' : ''}
                 </span>
               </div>
 
@@ -241,7 +274,6 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-2.5">
-                        {/* Mini avatar representation */}
                         <div
                           className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black shadow-inner border border-white/20"
                           style={{ backgroundColor: skin.previewColors.torso }}
@@ -253,7 +285,7 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
                             <span>{p.name}</span>
                             {p.isSelf && (
                               <span className="text-[9px] bg-emerald-500 text-slate-950 font-black px-1 rounded">
-                                TÚ
+                                {role === 'host' ? 'TÚ (HOST)' : role === 'guest' ? 'TÚ (INV.)' : 'TÚ'}
                               </span>
                             )}
                           </div>
@@ -263,7 +295,6 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
                         </div>
                       </div>
 
-                      {/* State status */}
                       <div className="text-right">
                         {p.isSitting ? (
                           <span className="text-[10px] bg-sky-500/20 text-sky-300 border border-sky-400/40 px-2 py-0.5 rounded font-bold flex items-center gap-1">
@@ -282,21 +313,18 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
               </div>
             </div>
 
-            {/* How to play local tips */}
-            <div className="bg-slate-950/40 border border-slate-800/80 rounded-2xl p-4 text-xs text-slate-300 space-y-2">
+            {/* How P2P works */}
+            <div className="bg-slate-950/40 border border-slate-800/80 rounded-2xl p-4 text-xs text-slate-300 space-y-1.5">
               <div className="font-black text-emerald-400 flex items-center gap-1.5">
                 <span>💡</span>
-                <span>¿Cómo jugar en Multijugador Local con amigos?</span>
+                <span>Multijugador Real Entre Dos Dispositivos</span>
               </div>
               <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-400 leading-relaxed">
                 <li>
-                  <strong className="text-slate-200">Mismo PC o Navegador:</strong> Haz clic en <span className="text-emerald-300">"Abrir 2º Jugador"</span> o abre el enlace en una nueva pestaña.
+                  <strong className="text-slate-200">Anfitrión (Host):</strong> Crea una sala y comparte su código de 4 caracteres. Calcula las reglas, colisiones, cinta y puntuación.
                 </li>
                 <li>
-                  <strong className="text-slate-200">Misma Red Wi-Fi:</strong> Comparte el enlace de la aplicación con un móvil u ordenador conectado a tu misma red.
-                </li>
-                <li>
-                  <strong className="text-slate-200">Bancos y Animaciones:</strong> Sentaos juntos en el mismo banco del parque para activar automáticamente la animación especial de risas y conversación social.
+                  <strong className="text-slate-200">Invitado:</strong> Introduce el código del anfitrión desde otro PC o móvil y envía sus acciones en tiempo real por WebRTC.
                 </li>
               </ul>
             </div>
@@ -307,7 +335,7 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
         {activeTab === 'skins' && (
           <div className="space-y-4">
             <div className="text-xs text-slate-300">
-              Selecciona la skin de tu personaje para que todos los jugadores en la partida local te vean con tu estilo:
+              Selecciona la skin de tu personaje para que los demás jugadores de la sala te vean con tu estilo:
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[55vh] overflow-y-auto pr-1">
@@ -318,6 +346,7 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
                 return (
                   <button
                     key={skin.id}
+                    type="button"
                     disabled={isLocked}
                     onClick={() => {
                       if (!isLocked) {
@@ -335,14 +364,11 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <div className="flex items-center gap-2.5">
-                        {/* 3D Color Preview Swatch */}
                         <div className="flex flex-col items-center gap-0.5 p-1 bg-slate-950 rounded-xl border border-white/10">
-                          {/* Torso */}
                           <div
                             className="w-5 h-5 rounded-t-sm shadow-sm"
                             style={{ backgroundColor: skin.previewColors.torso }}
                           />
-                          {/* Legs */}
                           <div
                             className="w-5 h-3 rounded-b-sm shadow-sm"
                             style={{ backgroundColor: skin.previewColors.legs }}
@@ -388,7 +414,6 @@ export const LocalMultiplayerModal: React.FC<LocalMultiplayerModalProps> = ({
             </div>
           </div>
         )}
-
       </div>
     </div>
   );

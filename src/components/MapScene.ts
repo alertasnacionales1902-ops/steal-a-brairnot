@@ -79,6 +79,7 @@ export class MapScene {
   private config: MapConfig;
   private cameraMode: CameraMode = 'third_person';
   private lastSpawnTime: number = 0;
+  private lastConveyorSpawnAt: number = 0;
   private nextSpawnDelay: number = 7500;
 
   private walkingBrainrots: BrainrotEntity[] = [];
@@ -115,6 +116,7 @@ export class MapScene {
   public onStolenDelivered?: (info: { type: BrainrotType; name: string }) => void;
   public carriedStolenBrainrot: { type: BrainrotType; name: string; victimBaseId?: string } | null = null;
   public onRivalAlert?: (message: string, alertType: 'warning' | 'laser_repel' | 'stolen') => void;
+  public onConveyorBuyNotice?: (buyerName: string, brainrotName: string, targetBaseId: string, isContesting?: boolean) => void;
   public onBrainrotListChanged?: () => void;
   private activeStealFromMe: { thiefId: string; brainrotType: BrainrotType; brainrotName: string } | null = null;
   private recentSpawnHistory: BrainrotType[] = [];
@@ -241,7 +243,7 @@ export class MapScene {
     this.character = new RobloxCharacter();
     this.scene.add(this.character.group);
 
-    // 10. Spawn initial Brainrot
+    // 10. Spawn initial Brainrot (Host/Solo only; Guests receive conveyor from Host)
     this.spawnRandomBrainrot('coconut');
 
     // 11. Multiplayer setup
@@ -253,8 +255,34 @@ export class MapScene {
     this.multiplayerManager.onBasesUpdated = (bases) => {
       this.updateBasesFromServer(bases);
     };
-    this.multiplayerManager.onLocalPlayerHit = (dir) => {
-      this.onLocalPlayerKnockedDown(dir);
+    this.multiplayerManager.onLocalPlayerHit = (dir, force) => {
+      this.onLocalPlayerKnockedDown(dir, force);
+    };
+    this.multiplayerManager.onPlayerHitWithBat = (data) => {
+      // Host-authoritative check: if a thief carrying a stolen brainrot was hit, recover it back to victim's base
+      if (this.multiplayerManager.isHost() && this.playerBase && data.targetPlayerId !== this.multiplayerManager.getSocketId()) {
+        const rp = this.multiplayerManager.getPlayersMap().get(data.targetPlayerId);
+        const carriedType = rp?.character?.carriedBrainrotType || rp?.carriedBrainrotType;
+        const carriedName = rp?.character?.carriedBrainrotName || rp?.carriedBrainrotName;
+        if (carriedType && this.activeStealFromMe?.thiefId === data.targetPlayerId) {
+          if (rp?.character) rp.character.setCarriedBrainrot(null);
+          if (rp) {
+            rp.carriedBrainrotType = null;
+            rp.carriedBrainrotName = '';
+          }
+          this.activeStealFromMe = null;
+          this.playerBase.addBrainrotToPedestal({
+            id: carriedType as BrainrotType,
+            name: carriedName || carriedType,
+          });
+          this.multiplayerManager.invalidateBaseBrainrotsCache(this.playerBase.id);
+          this.multiplayerManager.sendBaseBrainrots(this.playerBase.id, this.playerBase.getSavedBrainrots(), true);
+          this.multiplayerManager.sendStealRecovered(this.playerBase.id, carriedType, carriedName || carriedType);
+          this.onBrainrotListChanged?.();
+          soundManager.playCoin();
+          this.onRivalAlert?.(`🛡️ ¡${carriedName || carriedType} volvió a tu base!`, 'laser_repel');
+        }
+      }
     };
     this.multiplayerManager.onStealAlert = (data) => {
       if (this.playerBase && this.playerBase.id === data.victimBaseId) {
@@ -317,8 +345,8 @@ export class MapScene {
       const targetBase = this.bases.find((b) => b.id === data.targetBaseId);
       if (!targetBase) return;
       const entity =
-        this.walkingBrainrots.find((w) => w.data.id === data.entityId || w.type === data.entityId) ||
-        this.brainrots.find((b) => b.data.id === data.entityId || b.type === data.entityId);
+        this.walkingBrainrots.find((w) => w.entityId === data.entityId || w.data.id === data.entityId) ||
+        this.brainrots.find((b) => b.entityId === data.entityId || b.data.id === data.entityId);
       if (entity) {
         this.redirectWalkingBrainrotToBase(entity, targetBase, data.ownerName);
       }
@@ -329,13 +357,52 @@ export class MapScene {
       }
     };
 
-    // Authoritative Conveyor Belt Synchronization across all players
-    this.multiplayerManager.onInitialConveyorState = (data) => {
-      for (const br of this.brainrots) {
-        br.dispose();
-      }
-      this.brainrots = [];
+    // Host provides exact live conveyor & walking brainrots to MultiplayerManager
+    this.multiplayerManager.getHostConveyorSnapshot = () => {
+      const nowMs = Date.now();
+      return {
+        conveyorItems: this.brainrots
+          .filter((b) => !b.isCollected)
+          .map((b) => ({
+            id: b.entityId,
+            type: b.type,
+            customDrop: b.data.customDrop,
+            mutation: b.data.mutation?.type || null,
+            spawnTime: nowMs,
+            z: b.position.z,
+          })),
+        walkingItems: this.walkingBrainrots
+          .filter((w) => w.isWalkingToBase && w.walkingTargetBaseId)
+          .map((w) => ({
+            id: w.entityId,
+            type: w.type,
+            customDrop: w.data.customDrop,
+            mutation: w.data.mutation?.type || null,
+            x: w.position.x,
+            y: w.position.y,
+            z: w.position.z,
+            targetBaseId: w.walkingTargetBaseId,
+            buyerName: w.walkingTargetOwnerName || 'Jugador',
+          })),
+      };
+    };
 
+    this.multiplayerManager.onAdminSpawnRequested = (data) => {
+      this.spawnRandomBrainrot(
+        data.type as BrainrotType,
+        data.customDrop as BrainrotType,
+        (data.mutation as WaveMutationType | null) ?? null,
+        true
+      );
+    };
+
+    this.multiplayerManager.onRareSpawnAlert = (message) => {
+      soundManager.playRareSpawnChime();
+      this.onRareSpawn?.(message);
+    };
+
+    // Authoritative Conveyor Belt Synchronization across all players (Welcome / Reset)
+    this.multiplayerManager.onInitialConveyorState = (data) => {
       if (data.isCheeseEventActive !== undefined) {
         this.isCheeseEventActive = data.isCheeseEventActive;
         if (data.cheeseTimeRemaining !== undefined) {
@@ -343,12 +410,23 @@ export class MapScene {
         }
       }
 
+      // Always wipe pre-join local brainrots so Guest has the exact same carpa as Host
+      for (const br of this.brainrots) {
+        br.dispose();
+      }
+      this.brainrots = [];
+      for (const wbr of this.walkingBrainrots) {
+        wbr.dispose();
+      }
+      this.walkingBrainrots = [];
+
       const items = data.brainrots || [];
       const now = Date.now();
       for (const item of items) {
-        const elapsedSec = Math.max(0, (now - item.spawnTime) / 1000);
-        const startZ = -182;
-        const currentZ = startZ + 5.2 * elapsedSec;
+        const currentZ =
+          typeof item.z === 'number'
+            ? item.z
+            : -182 + 5.2 * Math.max(0, (now - item.spawnTime) / 1000);
         if (currentZ < 176) {
           const spawnPos = new THREE.Vector3(0, 0.4, currentZ);
           this.spawnRandomBrainrot(
@@ -361,10 +439,115 @@ export class MapScene {
           );
         }
       }
+
+      const walkingItems = data.walkingBrainrots || [];
+      for (const wItem of walkingItems) {
+        const targetBase = this.bases.find((b) => b.id === wItem.targetBaseId);
+        if (!targetBase) continue;
+        const spawnPos = new THREE.Vector3(wItem.x, wItem.y, wItem.z);
+        const entity = this.spawnRandomBrainrot(
+          wItem.type as BrainrotType,
+          wItem.customDrop as BrainrotType,
+          wItem.mutation as WaveMutationType | null,
+          false,
+          wItem.id,
+          spawnPos
+        );
+        if (entity) {
+          this.processRemoteBuyBrainrot(entity, targetBase, wItem.buyerName);
+        }
+      }
+
+      this.lastConveyorSpawnAt = performance.now();
+    };
+
+    // Periodic 5Hz snapshot reconciliation from Host -> eliminates clock skew or missed events
+    this.multiplayerManager.onConveyorSnapshotSync = (snapshot) => {
+      if (!this.multiplayerManager.isGuest()) return;
+
+      const conveyorIds = new Set(snapshot.conveyorItems.map((i) => i.id));
+      const walkingMap = new Map(snapshot.walkingItems.map((w) => [w.id, w]));
+
+      // 1. Reconcile active conveyor items
+      for (const item of snapshot.conveyorItems) {
+        const walkingMatch = this.walkingBrainrots.find((w) => w.entityId === item.id);
+        if (walkingMatch) continue;
+
+        const existing = this.brainrots.find((b) => b.entityId === item.id);
+        const targetZ = typeof item.z === 'number' ? item.z : -182;
+        if (!existing) {
+          if (targetZ < 176) {
+            this.spawnRandomBrainrot(
+              item.type as BrainrotType,
+              item.customDrop as BrainrotType,
+              item.mutation as WaveMutationType | null,
+              false,
+              item.id,
+              new THREE.Vector3(0, 0.4, targetZ)
+            );
+          }
+        } else {
+          const dz = Math.abs(existing.position.z - targetZ);
+          if (dz > 5.5) {
+            existing.position.z = targetZ;
+            existing.group.position.z = targetZ;
+          } else if (dz > 1.4) {
+            existing.position.z = THREE.MathUtils.lerp(existing.position.z, targetZ, 0.35);
+            existing.group.position.z = existing.position.z;
+          }
+        }
+      }
+
+      // 2. Remove or transition local belt brainrots that are no longer on Host's belt
+      for (let i = this.brainrots.length - 1; i >= 0; i--) {
+        const br = this.brainrots[i];
+        if (!conveyorIds.has(br.entityId)) {
+          const walkingInfo = walkingMap.get(br.entityId);
+          if (walkingInfo) {
+            const targetBase = this.bases.find((b) => b.id === walkingInfo.targetBaseId);
+            if (targetBase) {
+              this.processRemoteBuyBrainrot(br, targetBase, walkingInfo.buyerName);
+              continue;
+            }
+          }
+          br.dispose();
+          this.brainrots.splice(i, 1);
+        }
+      }
+
+      // 3. Reconcile walking (bought) brainrots across all players
+      for (const wItem of snapshot.walkingItems) {
+        const targetBase = this.bases.find((b) => b.id === wItem.targetBaseId);
+        if (!targetBase) continue;
+
+        const existingWalk = this.walkingBrainrots.find((w) => w.entityId === wItem.id);
+        if (!existingWalk) {
+          const entity = this.spawnRandomBrainrot(
+            wItem.type as BrainrotType,
+            wItem.customDrop as BrainrotType,
+            wItem.mutation as WaveMutationType | null,
+            false,
+            wItem.id,
+            new THREE.Vector3(wItem.x, wItem.y, wItem.z)
+          );
+          if (entity) {
+            this.processRemoteBuyBrainrot(entity, targetBase, wItem.buyerName);
+          }
+        } else if (existingWalk.walkingTargetBaseId !== wItem.targetBaseId) {
+          this.processRemoteBuyBrainrot(existingWalk, targetBase, wItem.buyerName);
+        }
+      }
     };
 
     this.multiplayerManager.onConveyorSpawn = (data) => {
-      if (this.brainrots.some((b) => b.entityId === data.id)) return;
+      this.lastConveyorSpawnAt = performance.now();
+      this.lastSpawnTime = this.lastConveyorSpawnAt;
+      if (
+        this.brainrots.some((b) => b.entityId === data.id) ||
+        this.walkingBrainrots.some((w) => w.entityId === data.id)
+      ) {
+        return;
+      }
 
       const rarity = BRAINROT_TYPES[data.type as BrainrotType]?.rarity;
       const isGod = rarity === 'Brainrot God';
@@ -382,26 +565,33 @@ export class MapScene {
           this.triggerCaveRedSmoke(2.5);
           soundManager.playAdminSpawnSound();
         }
+      } else if (isEternalOrHigher) {
+        this.triggerCaveRedSmoke(4.5);
       }
 
+      const spawnPos = typeof data.z === 'number' ? new THREE.Vector3(0, 0.4, data.z) : undefined;
       this.spawnRandomBrainrot(
         data.type as BrainrotType,
         data.customDrop as BrainrotType,
         data.mutation as WaveMutationType | null,
         data.isAdminSpawn || false,
-        data.id
+        data.id,
+        spawnPos
       );
     };
 
     this.multiplayerManager.onConveyorBrainrotBought = (data) => {
       const entity =
-        this.brainrots.find((b) => b.entityId === data.id || b.data.id === data.id) ||
-        this.walkingBrainrots.find((w) => w.entityId === data.id || w.data.id === data.id);
+        this.brainrots.find((b) => b.entityId === data.id) ||
+        this.walkingBrainrots.find((w) => w.entityId === data.id);
       if (!entity) return;
 
       const targetBase = this.bases.find((b) => b.id === data.targetBaseId);
       if (targetBase) {
         this.processRemoteBuyBrainrot(entity, targetBase, data.buyerName);
+        if (targetBase.id !== this.playerBase?.id) {
+          this.onConveyorBuyNotice?.(data.buyerName, entity.data.name, data.targetBaseId, data.isContesting);
+        }
       }
     };
     
@@ -488,15 +678,14 @@ export class MapScene {
       soundManager.playRareSpawnChime();
       this.onRareSpawn?.(`¡Ha aparecido un brainrot LEGENDARIO garantizado por el cartel!\n(${typeToSpawn})`);
     }
-    // 1. Cannelloni Dragoni (GOAT - $500M/s) -> Rare even with 100X Luck Boost!
-    else if (luck >= 100 && Math.random() < 0.008 && !this.recentSpawnHistory.includes('canneloni_dragoni')) {
+    // 1. Cannelloni Dragoni (GOAT - $500M/s) -> Ultra rare even with 100X Luck Boost!
+    else if (luck >= 100 && Math.random() < 0.004 && !this.recentSpawnHistory.includes('canneloni_dragoni')) {
       typeToSpawn = 'canneloni_dragoni';
       soundManager.playRareSpawnChime();
       this.onRareSpawn?.('🐉 ¡Ha aparecido el brainrot GOAT más exclusivo (100X LUCK)!\n(Cannelloni Dragoni - $500M/s)');
     }
     // 1.5. Absolute Tier (Between Eternal & GOAT - Verde) - El Toro Pistoloro $250M/s & Timer Octopusi $255M/s
-    // User request: "pero que en x100 luck que no solo salgan el toro pistoloro hazlo mas raro"
-    else if (luck >= 75 && Math.random() < 0.015) {
+    else if (luck >= 75 && Math.random() < 0.007) {
       const absPool: BrainrotType[] = ['el_toro_pistoloro', 'timer_octopusi'];
       const pickableAbs = absPool.filter((id) => !this.recentSpawnHistory.includes(id));
       const finalAbs = pickableAbs.length > 0 ? pickableAbs : absPool;
@@ -508,8 +697,8 @@ export class MapScene {
           : '🤠🐂 ¡Ha aparecido el brainrot ABSOLUTE sin recoger!\n(El Toro Pistoloro - $250M/s)';
       this.onRareSpawn?.(absLabel);
     }
-    // 2. Eternal Tier - Starts appearing from 50X Luck Boost
-    else if (luck >= 50 && Math.random() < Math.min(0.16, (luck / 50) * 0.045)) {
+    // 2. Eternal Tier - Rare, starts appearing from 50X Luck Boost (0.7% at 50X up to 2.2% at 100X)
+    else if (luck >= 50 && Math.random() < Math.min(0.024, 0.007 + ((luck - 50) / 50) * 0.015)) {
       const eternalPool: BrainrotType[] = [
         'vulkarion',
         'wreckzilla',
@@ -524,7 +713,9 @@ export class MapScene {
         'blabla_car',
         'din_gori_gorgoni',
       ];
-      if (luck >= 75 && Math.random() < 0.2) {
+      if (luck >= 75 && Math.random() < 0.05 && !this.recentSpawnHistory.includes('super_cannone')) {
+        typeToSpawn = 'super_cannone';
+      } else if (luck >= 75 && Math.random() < 0.12) {
         typeToSpawn = 'la_superior_combinacion';
       } else {
         const pickable = eternalPool.filter((id) => !this.recentSpawnHistory.includes(id));
@@ -534,6 +725,7 @@ export class MapScene {
       soundManager.playRareSpawnChime();
       const eternalNames: Record<string, string> = {
         la_superior_combinacion: '👑⚡ La Superior Combinacion - $1.1B/s',
+        super_cannone: '💣🔥 Super Cannone - $215M/s',
         vulkarion: '🐉🔥 Vulkarion Hydra - $200M/s',
         wreckzilla: '🏗️💣 Wreckzilla Demolisher - $177M/s',
         jetzilla: '✈️🤖 Jetzilla Transformer - $165M/s',
@@ -713,6 +905,20 @@ export class MapScene {
 
     this.brainrots.push(brainrot);
     this.coconutsGroup.add(brainrot.group);
+    this.lastConveyorSpawnAt = performance.now();
+
+    // If Host spawned this locally, register & broadcast via PeerJS conn.send()
+    if (!serverId && this.multiplayerManager?.isHost()) {
+      this.multiplayerManager.broadcastHostConveyorSpawn({
+        id: brainrot.entityId,
+        type,
+        customDrop,
+        mutation: brainrot.data.mutation?.type || null,
+        spawnTime: Date.now(),
+        z: spawnPos.z,
+        isAdminSpawn,
+      });
+    }
 
     const rarity = brainrot.data.rarity;
     const isEternalOrHigher =
@@ -814,18 +1020,21 @@ export class MapScene {
       myBaseId
     );
 
-    // Broadcast manual purchase/contest to other players so their walking brainrot redirects
+    // Broadcast manual purchase/contest to other players so they see it walk to the buyer's base
     if (this.multiplayerManager) {
       this.multiplayerManager.sendBuyConveyorBrainrot(
         entity.entityId,
         myBaseId,
-        myName
+        myName,
+        isContesting
       );
-      this.multiplayerManager.sendContestWalkingBrainrot(
-        entity.data.id || entity.type,
-        myBaseId,
-        myName
-      );
+      if (isContesting) {
+        this.multiplayerManager.sendContestWalkingBrainrot(
+          entity.entityId,
+          myBaseId,
+          myName
+        );
+      }
     }
 
     return true;
@@ -1099,16 +1308,44 @@ export class MapScene {
     }
   }
 
-  public swingBat(): { hitPlayerName?: string } | null {
+  public swingBat(weapon: 'bat' | 'aqua_slap' = 'bat'): { hitPlayerName?: string } | null {
     if (!this.character) return null;
     this.character.swingBat();
-    soundManager.playBatSwing();
-    if (this.multiplayerManager) {
-      this.multiplayerManager.sendBatSwing();
+    if (weapon !== 'aqua_slap') {
+      soundManager.playBatSwing();
     }
 
-    // Check if swinging bat near a contested brainrot walking to a rival base -> reclaim it!
     const myPos = this.character.position;
+    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(
+      new THREE.Vector3(0, 1, 0),
+      this.character.rotationY
+    );
+
+    // GUEST MODE: Send ONLY the swing control/action to Host; Host calculates collisions & knockdowns!
+    if (this.multiplayerManager?.isGuest()) {
+      this.multiplayerManager.sendBatSwing(
+        weapon,
+        forward.x,
+        forward.z,
+        myPos.x,
+        myPos.y,
+        myPos.z
+      );
+      return {};
+    }
+
+    if (this.multiplayerManager) {
+      this.multiplayerManager.sendBatSwing(
+        weapon,
+        forward.x,
+        forward.z,
+        myPos.x,
+        myPos.y,
+        myPos.z
+      );
+    }
+
+    // Check if swinging near a contested brainrot walking to a rival base -> reclaim it!
     for (const wBr of this.walkingBrainrots) {
       if (wBr.walkingTargetBaseId && wBr.walkingTargetBaseId !== this.playerBase?.id) {
         if (myPos.distanceTo(wBr.position) < 6.0) {
@@ -1119,8 +1356,9 @@ export class MapScene {
       }
     }
 
-    // Check hit against remote players within melee bat range
-    const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this.character.rotationY);
+    // HOST / SOLO AUTHORITATIVE COLLISION CHECK:
+    const meleeRange = weapon === 'aqua_slap' ? 6.0 : 4.8;
+    const knockbackForce = weapon === 'aqua_slap' ? 4.6 : 3.0;
     const remotePlayers = this.multiplayerManager?.getRemotePlayers() || [];
 
     for (const rp of remotePlayers) {
@@ -1129,33 +1367,28 @@ export class MapScene {
       const toTarget = targetPos.clone().sub(myPos);
       const dist = toTarget.length();
 
-      if (dist < 4.8) {
+      if (dist < meleeRange) {
         const dot = forward.dot(toTarget.clone().normalize());
-        if (dot > -0.3) {
-          // Hit confirmed!
+        if (dot > -0.35) {
           soundManager.playBatHit();
           const knockbackDir = toTarget.clone().setY(0).normalize();
           if (knockbackDir.lengthSq() < 0.01) {
             knockbackDir.copy(forward);
           }
-          rp.character.knockDown(knockbackDir, 3.0);
+          rp.character.knockDown(knockbackDir, knockbackForce);
           if (this.multiplayerManager) {
-            this.multiplayerManager.sendBatHit(rp.id, knockbackDir.x, knockbackDir.z);
+            this.multiplayerManager.sendBatHit(rp.id, knockbackDir.x, knockbackDir.z, knockbackForce, weapon);
           }
 
-          // The remote player MUST BE CURRENTLY CARRYING a brainrot right now to be recovered!
-          // If they already delivered it to their base, they are empty-handed and NO recovery occurs!
           const carriedType = rp.character.carriedBrainrotType || rp.carriedBrainrotType;
           const carriedName = rp.character.carriedBrainrotName || rp.carriedBrainrotName;
 
           if (carriedType && this.playerBase) {
-            // Remove from thief
             rp.character.setCarriedBrainrot(null);
             rp.carriedBrainrotType = null;
             rp.carriedBrainrotName = '';
             this.activeStealFromMe = null;
 
-            // Immediately restore back to player's base pedestal!
             this.playerBase.addBrainrotToPedestal({
               id: carriedType as BrainrotType,
               name: carriedName || carriedType,
@@ -1166,7 +1399,7 @@ export class MapScene {
             this.onBrainrotListChanged?.();
             soundManager.playCoin();
             this.onRivalAlert?.(`🛡️ ¡LE DISTE CON EL BATE! ¡${carriedName || carriedType} volvió a tu base!`, 'laser_repel');
-            return { hitPlayerName: `${rp.name} (¡Le diste con el bate y ${carriedName || carriedType} volvió a tu base!)` };
+            return { hitPlayerName: `${rp.name} (¡Le diste y ${carriedName || carriedType} volvió a tu base!)` };
           }
 
           return { hitPlayerName: rp.name };
@@ -1177,9 +1410,9 @@ export class MapScene {
     return {};
   }
 
-  public onLocalPlayerKnockedDown(dir: THREE.Vector3) {
+  public onLocalPlayerKnockedDown(dir: THREE.Vector3, force: number = 3.0) {
     if (this.character) {
-      this.character.knockDown(dir, 3.0);
+      this.character.knockDown(dir, force);
       soundManager.playBatHit();
 
       // If local player was carrying a stolen brainrot, dropping it and returning it to the victim base
@@ -2417,19 +2650,37 @@ export class MapScene {
       this.exitCaveScene.update(delta);
     }
 
-    // Infinite Spawner: Spawns a random Brainrot every 7 to 8.5 seconds!
-    // When connected to multiplayer, conveyor spawns are authoritatively managed by the server.
-    // Offline fallback runs when multiplayer is not active.
-    const isMultiplayerActive = this.multiplayerManager && this.multiplayerManager.isConnected();
-    if (!isMultiplayerActive) {
-      if (this.lastSpawnTime === 0) {
-        this.lastSpawnTime = now;
-      } else if (now - this.lastSpawnTime > this.nextSpawnDelay) {
-        this.lastSpawnTime = now;
-        this.nextSpawnDelay = 7000 + Math.random() * 1500; // 7 - 8.5 seconds interval
-        if (this.brainrots.length < 35) {
-          this.spawnNextBrainrot();
+    // Infinite Spawner: Host/Solo spawns every 7 to 8.5 seconds; Guests strictly receive spawns from Host!
+    if (this.lastSpawnTime === 0) {
+      this.lastSpawnTime = now;
+    }
+    if (this.lastConveyorSpawnAt === 0) {
+      this.lastConveyorSpawnAt = now;
+    }
+    const isGuestClient = this.multiplayerManager?.isGuest();
+    if (!isGuestClient && now - this.lastSpawnTime > this.nextSpawnDelay) {
+      this.lastSpawnTime = now;
+      this.lastConveyorSpawnAt = now;
+      this.nextSpawnDelay = 7000 + Math.random() * 1500; // 7 - 8.5 seconds interval
+
+      // Never allow stale/excess entities to stall future conveyor spawns
+      if (this.brainrots.length >= 35) {
+        for (let i = this.brainrots.length - 1; i >= 0; i--) {
+          if (this.brainrots[i].isCollected || this.brainrots[i].position.z > 165) {
+            this.brainrots[i].dispose();
+            this.brainrots.splice(i, 1);
+          }
         }
+        if (this.brainrots.length >= 35) {
+          const oldest = this.brainrots.shift();
+          oldest?.dispose();
+        }
+      }
+
+      try {
+        this.spawnNextBrainrot();
+      } catch (err) {
+        console.error('Error spawning conveyor brainrot:', err);
       }
     }
 

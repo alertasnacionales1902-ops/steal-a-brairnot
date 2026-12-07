@@ -191,6 +191,7 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
     toc_toc_sahur: '🚪🚪',
     din_gori_gorgoni: '🪖💥',
     timer_octopusi: '🐙⏰',
+    super_cannone: '💣🔥',
   };
 
   const parseMoneyValue = (inputStr: string): number => {
@@ -1002,6 +1003,22 @@ export const AdminPanelModal: React.FC<AdminPanelModalProps> = ({
                 </div>
                 <div className="text-xs font-black text-emerald-300">Timer Octopusi</div>
                 <div className="text-[10px] text-emerald-200/90 font-bold">Pulpo Fusionado con Reloj Cronómetro ($1.2T) (+$255M/s)</div>
+              </button>
+
+              {/* NUEVO: Super Cannone (ETERNAL ALTO - $215M/s) */}
+              <button
+                type="button"
+                onClick={() => handleOpenSpawnModal('super_cannone')}
+                className="p-3 rounded-xl bg-gradient-to-br from-red-950 via-zinc-900 to-slate-950 hover:from-red-900 hover:to-zinc-800 border-2 border-red-500 text-left transition-all active:scale-95 cursor-pointer col-span-2 shadow-[0_0_24px_rgba(239,68,68,0.45)]"
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xl">💣🔥</span>
+                  <span className="bg-red-600 text-white font-black text-[9px] px-2 py-0.5 rounded-full uppercase tracking-wider">
+                    ⚡ ETERNAL SUPREMO ($215M/s)
+                  </span>
+                </div>
+                <div className="text-xs font-black text-red-300">Super Cannone</div>
+                <div className="text-[10px] text-red-200/90 font-bold">Bestia Triple Blindada con Cañones de Bomba ($35B) (+$215M/s)</div>
               </button>
 
               {/* NUEVO: Vulkarion (ETERNAL - $200M/s) */}

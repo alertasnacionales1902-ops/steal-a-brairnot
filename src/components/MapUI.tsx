@@ -107,6 +107,8 @@ interface MapUIProps {
   saturnoRitualInfo?: { isNear: boolean; canStart: boolean; message: string } | null;
   onStartSaturnoRitual?: () => void;
   hasMagicCarpet?: boolean;
+  roomCode?: string | null;
+  p2pStatus?: 'idle' | 'creating_room' | 'waiting_guest' | 'connecting' | 'ready' | 'error' | 'disconnected';
 }
 
 export const MapUI: React.FC<MapUIProps> = ({
@@ -179,6 +181,8 @@ export const MapUI: React.FC<MapUIProps> = ({
   isCheeseEventActive = false,
   cheeseEventTimeRemaining = 0,
   hasMagicCarpet = false,
+  roomCode = null,
+  p2pStatus = 'idle',
 }) => {
   const [chatText, setChatText] = React.useState('');
   const chatInputRef = React.useRef<HTMLInputElement>(null);
@@ -304,6 +308,33 @@ export const MapUI: React.FC<MapUIProps> = ({
                 >
                   <span className="text-sm">📖</span>
                   <span className="hidden sm:inline">GUÍA</span>
+                </button>
+              )}
+
+              {/* P2P Room / Multiplayer Button */}
+              {onOpenMultiplayer && (
+                <button
+                  id="open-p2p-room-btn"
+                  type="button"
+                  onClick={onOpenMultiplayer}
+                  className={`border px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl shadow-lg flex items-center gap-1.5 sm:gap-2 text-xs font-black transition-all active:scale-95 cursor-pointer whitespace-nowrap shrink-0 ${
+                    p2pStatus === 'ready'
+                      ? 'bg-emerald-950/90 hover:bg-emerald-900 border-emerald-400/70 text-emerald-300'
+                      : p2pStatus === 'error'
+                      ? 'bg-rose-950/90 hover:bg-rose-900 border-rose-400/70 text-rose-300'
+                      : 'bg-slate-950/85 hover:bg-slate-900 border-indigo-400/60 hover:border-indigo-400 text-indigo-300'
+                  }`}
+                  title="Menú de Sala P2P (PeerJS)"
+                >
+                  <span className="text-sm">🌐</span>
+                  <span className="hidden sm:inline">
+                    {roomCode ? `SALA ${roomCode}` : 'SALA P2P'}
+                  </span>
+                  {playerCount > 1 && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-mono">
+                      {playerCount}
+                    </span>
+                  )}
                 </button>
               )}
 

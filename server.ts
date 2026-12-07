@@ -216,60 +216,71 @@ async function startServer() {
   };
 
   const spawnServerBrainrot = (forcedType?: string, customDrop?: string, explicitMutation?: string | null, isAdmin: boolean = false) => {
-    let chosen = forcedType;
-    if (!chosen) {
-      const roll = Math.random() * 100;
-      if (roll < 0.05) {
-        chosen = SPAWN_POOLS.goat[Math.floor(Math.random() * SPAWN_POOLS.goat.length)];
-      } else if (roll < 0.3) {
-        chosen = SPAWN_POOLS.absolute[Math.floor(Math.random() * SPAWN_POOLS.absolute.length)];
-      } else if (roll < 1.5) {
-        chosen = SPAWN_POOLS.eternal[Math.floor(Math.random() * SPAWN_POOLS.eternal.length)];
-      } else if (roll < 4.0) {
-        chosen = SPAWN_POOLS.secret[Math.floor(Math.random() * SPAWN_POOLS.secret.length)];
-      } else if (roll < 8.0) {
-        chosen = SPAWN_POOLS.god[Math.floor(Math.random() * SPAWN_POOLS.god.length)];
-      } else if (roll < 14.0) {
-        chosen = SPAWN_POOLS.mythic[Math.floor(Math.random() * SPAWN_POOLS.mythic.length)];
-      } else if (roll < 22.0) {
-        chosen = SPAWN_POOLS.legendary[Math.floor(Math.random() * SPAWN_POOLS.legendary.length)];
-      } else if (roll < 35.0) {
-        chosen = SPAWN_POOLS.epic[Math.floor(Math.random() * SPAWN_POOLS.epic.length)];
-      } else if (roll < 55.0) {
-        chosen = SPAWN_POOLS.rare[Math.floor(Math.random() * SPAWN_POOLS.rare.length)];
-      } else {
-        chosen = SPAWN_POOLS.common[Math.floor(Math.random() * SPAWN_POOLS.common.length)];
+    try {
+      let chosen = forcedType;
+      if (!chosen) {
+        const roll = Math.random() * 100;
+        if (roll < 0.02) {
+          chosen = SPAWN_POOLS.goat[Math.floor(Math.random() * SPAWN_POOLS.goat.length)];
+        } else if (roll < 0.08) {
+          chosen = SPAWN_POOLS.absolute[Math.floor(Math.random() * SPAWN_POOLS.absolute.length)];
+        } else if (roll < 0.30) {
+          // Eternals are rare (~0.22%), with Super Cannone ultra-rare within Eternal
+          chosen =
+            Math.random() < 0.06
+              ? 'super_cannone'
+              : SPAWN_POOLS.eternal[Math.floor(Math.random() * SPAWN_POOLS.eternal.length)];
+        } else if (roll < 2.8) {
+          chosen = SPAWN_POOLS.secret[Math.floor(Math.random() * SPAWN_POOLS.secret.length)];
+        } else if (roll < 6.8) {
+          chosen = SPAWN_POOLS.god[Math.floor(Math.random() * SPAWN_POOLS.god.length)];
+        } else if (roll < 13.0) {
+          chosen = SPAWN_POOLS.mythic[Math.floor(Math.random() * SPAWN_POOLS.mythic.length)];
+        } else if (roll < 21.5) {
+          chosen = SPAWN_POOLS.legendary[Math.floor(Math.random() * SPAWN_POOLS.legendary.length)];
+        } else if (roll < 35.0) {
+          chosen = SPAWN_POOLS.epic[Math.floor(Math.random() * SPAWN_POOLS.epic.length)];
+        } else if (roll < 55.0) {
+          chosen = SPAWN_POOLS.rare[Math.floor(Math.random() * SPAWN_POOLS.rare.length)];
+        } else {
+          chosen = SPAWN_POOLS.common[Math.floor(Math.random() * SPAWN_POOLS.common.length)];
+        }
       }
-    }
 
-    let mutation = explicitMutation;
-    if (mutation === undefined) {
-      if (isCheeseEventActive && Math.random() < 0.70) {
-        mutation = 'cheese';
-      } else {
-        mutation = null;
+      let mutation = explicitMutation;
+      if (mutation === undefined) {
+        if (isCheeseEventActive && Math.random() < 0.70) {
+          mutation = 'cheese';
+        } else {
+          mutation = null;
+        }
       }
-    }
 
-    const item: ConveyorBrainrotItem = {
-      id: `cbr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      type: chosen,
-      customDrop,
-      mutation,
-      spawnTime: Date.now(),
-    };
+      const item: ConveyorBrainrotItem = {
+        id: `cbr_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        type: chosen,
+        customDrop,
+        mutation,
+        spawnTime: Date.now(),
+      };
 
-    conveyorBrainrots.push(item);
+      conveyorBrainrots.push(item);
 
-    // Clean up expired belt items (travel time is ~68s at 5.2 speed, so >75s is deep inside exit cave)
-    const now = Date.now();
-    for (let i = conveyorBrainrots.length - 1; i >= 0; i--) {
-      if (now - conveyorBrainrots[i].spawnTime > 75000) {
-        conveyorBrainrots.splice(i, 1);
+      // Clean up expired belt items (travel time is ~68s at 5.2 speed, so >75s is deep inside exit cave)
+      const now = Date.now();
+      for (let i = conveyorBrainrots.length - 1; i >= 0; i--) {
+        if (now - conveyorBrainrots[i].spawnTime > 75000) {
+          conveyorBrainrots.splice(i, 1);
+        }
       }
-    }
+      if (conveyorBrainrots.length > 40) {
+        conveyorBrainrots.splice(0, conveyorBrainrots.length - 40);
+      }
 
-    io.emit('conveyorSpawn', { ...item, isAdminSpawn: isAdmin });
+      io.emit('conveyorSpawn', { ...item, isAdminSpawn: isAdmin });
+    } catch (err) {
+      console.error('Error in spawnServerBrainrot:', err);
+    }
   };
 
   // Run server conveyor interval every 7.5 seconds

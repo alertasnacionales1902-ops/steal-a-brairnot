@@ -55,6 +55,7 @@ import {
   buildTocTocSahurModel,
   buildDinGoriGorgoniModel,
   buildTimerOctopusiModel,
+  buildSuperCannoneModel,
   BrainrotModelNodes,
 } from './BrainrotModels';
 
@@ -836,6 +837,8 @@ export class TycoonBase {
       type = 'din_gori_gorgoni';
     } else if (input.name === 'Timer Octopusi' || input.name?.toLowerCase().includes('octopusi') || input.name?.toLowerCase().includes('timer octo')) {
       type = 'timer_octopusi';
+    } else if (input.name === 'Super Cannone' || input.name?.toLowerCase().includes('super cannone') || input.name?.toLowerCase().includes('cannone')) {
+      type = 'super_cannone';
     }
 
     const proto = BRAINROT_TYPES[type];
@@ -1056,6 +1059,10 @@ export class TycoonBase {
     } else if (type === 'timer_octopusi') {
       innerModel.scale.set(2.4, 2.4, 2.4);
       modelNodes = buildTimerOctopusiModel(true);
+      innerModel.add(modelNodes.mainGroup);
+    } else if (type === 'super_cannone') {
+      innerModel.scale.set(2.4, 2.4, 2.4);
+      modelNodes = buildSuperCannoneModel(true);
       innerModel.add(modelNodes.mainGroup);
     } else if (type === 'six_seven') {
       // Create life-sized "67" trophy (scaled up to match player size)
@@ -1774,6 +1781,10 @@ export class TycoonBase {
     } else if (newType === 'timer_octopusi') {
       item.innerModel.scale.set(2.4, 2.4, 2.4);
       modelNodes = buildTimerOctopusiModel(true);
+      item.innerModel.add(modelNodes.mainGroup);
+    } else if (newType === 'super_cannone') {
+      item.innerModel.scale.set(2.4, 2.4, 2.4);
+      modelNodes = buildSuperCannoneModel(true);
       item.innerModel.add(modelNodes.mainGroup);
     } else if (newType === 'antonioo') {
       modelNodes = buildAntoniooModel();
@@ -2959,6 +2970,11 @@ export class TycoonBase {
           item.innerModel.scale.set(2.4, 2.4 * breath, 2.4);
           item.innerModel.position.set(0, Math.sin(t * 2.2) * 0.025, 0);
           item.innerModel.rotation.y = Math.sin(t * 0.9) * 0.07;
+        } else if (type === 'super_cannone') {
+          // Completely still sentinel stance on pedestal!
+          item.innerModel.scale.set(2.4, 2.4, 2.4);
+          item.innerModel.position.set(0, 0, 0);
+          item.innerModel.rotation.set(0, 0, 0);
         } else if (type === 'il_chancle_di_mama') {
           const hop = Math.abs(Math.sin(t * 4.0)) * 0.2;
           item.innerModel.scale.set(1.4, 1.4, 1.4);
@@ -3141,11 +3157,22 @@ export class TycoonBase {
         }
         if (item.modelNodes.armL && item.modelNodes.armR) {
           if (type === 'garbagzilla') {
-            // Powerful robotic sentinel pose with resting claws
-            item.modelNodes.armL.rotation.x = 0.16 + Math.sin(t * 2.0) * 0.12;
-            item.modelNodes.armR.rotation.x = 0.16 - Math.sin(t * 2.0) * 0.12;
-            item.modelNodes.armL.rotation.z = 0.08;
-            item.modelNodes.armR.rotation.z = -0.08;
+            // Powerful robotic sentinel pose with hydraulic breathing & flashing beacons
+            item.modelNodes.armL.rotation.x = 0.14 + Math.sin(t * 2.0) * 0.1;
+            item.modelNodes.armR.rotation.x = 0.14 - Math.sin(t * 2.0) * 0.1;
+            item.modelNodes.armL.rotation.z = 0.09;
+            item.modelNodes.armR.rotation.z = -0.09;
+            if (item.modelNodes.backContainer) {
+              item.modelNodes.backContainer.rotation.x = Math.sin(t * 1.8) * 0.025;
+            }
+            if (item.modelNodes.gzBeacons) {
+              item.modelNodes.gzBeacons.forEach((bcn, bIdx) => {
+                const mat = bcn.material as THREE.MeshStandardMaterial;
+                if (mat && 'emissiveIntensity' in mat) {
+                  mat.emissiveIntensity = Math.sin(t * 6.0 + bIdx * Math.PI) > 0 ? 1.8 : 0.45;
+                }
+              });
+            }
           } else if (type === 'jetzilla') {
             item.modelNodes.armL.rotation.x = 0.12 + Math.sin(t * 1.6) * 0.08;
             item.modelNodes.armR.rotation.x = 0.12 - Math.sin(t * 1.6) * 0.08;
@@ -3228,6 +3255,64 @@ export class TycoonBase {
             });
           }
         }
+        if (type === 'super_cannone') {
+          // On Base: compact siege cart with subtle hydraulic breathing, head scanning micro-animations, and periodic mouth cannon fire!
+          const nodes = item.modelNodes;
+          const baseY = [2.62, 2.54, 2.62];
+          const baseZ = [0.4, 0.52, 0.4];
+          const cycle = t % 5.0;
+          if (nodes.scCartGroup) {
+            nodes.scCartGroup.position.y = Math.sin(t * 2.4) * 0.032;
+            nodes.scCartGroup.rotation.x = Math.sin(t * 1.2) * 0.012;
+          }
+          if (nodes.scLegs) {
+            nodes.scLegs.forEach((leg, lIdx) => {
+              leg.rotation.x = Math.sin(t * 2.4 + lIdx * 0.5) * 0.022;
+            });
+          }
+          if (nodes.scWheels) {
+            nodes.scWheels.forEach((wheel) => {
+              wheel.rotation.x = Math.sin(t * 1.8) * 0.028;
+            });
+          }
+          if (nodes.scHeads && nodes.scHeads.length === 3) {
+            const idleFreqs = [2.6, 3.2, 2.9];
+            for (let i = 0; i < 3; i++) {
+              // Firing windows: Head 0 @ 2.2..3.0, Head 1 @ 2.7..3.5, Head 2 @ 3.2..4.0
+              const startT = 2.2 + i * 0.5;
+              let prog = -1;
+              if (cycle >= startT && cycle < startT + 0.8) {
+                prog = (cycle - startT) / 0.8;
+              }
+              const flashVal =
+                prog >= 0 && prog < 0.28 ? Math.sin((prog / 0.28) * Math.PI) : 0;
+
+              const idleBob = Math.sin(t * idleFreqs[i] + i * 1.35) * 0.045;
+              const idleYaw = Math.sin(t * 1.15 + i * 2.1) * 0.055;
+              const idlePitch = Math.cos(t * 1.9 + i * 0.9) * 0.035;
+
+              nodes.scHeads[i].position.y = baseY[i] + idleBob;
+              nodes.scHeads[i].position.z = baseZ[i] - flashVal * 0.14;
+              nodes.scHeads[i].rotation.y = idleYaw * (1 - flashVal);
+              nodes.scHeads[i].rotation.x = idlePitch - flashVal * 0.2;
+
+              if (nodes.scFlashes && nodes.scFlashes[i]) {
+                nodes.scFlashes[i].visible = flashVal > 0.08;
+                const fs = 0.65 + flashVal * 1.15;
+                nodes.scFlashes[i].scale.set(fs, fs, fs * 1.35);
+              }
+              if (nodes.scBombs && nodes.scBombs[i]) {
+                const showBomb = prog >= 0.02 && prog < 0.94;
+                nodes.scBombs[i].visible = showBomb;
+                if (showBomb) {
+                  nodes.scBombs[i].position.z = 0.82 + prog * 4.4;
+                  nodes.scBombs[i].position.y = Math.sin(prog * Math.PI) * 0.3 - prog * 0.14;
+                  nodes.scBombs[i].rotation.x += delta * 10.0;
+                }
+              }
+            }
+          }
+        }
         if (item.modelNodes.wingL && item.modelNodes.wingR) {
           const isAnyLucky =
             type === 'lucky_block' ||
@@ -3293,6 +3378,16 @@ export class TycoonBase {
             // Subtle wing feather twitch
             item.modelNodes.wingL.rotation.z = Math.sin(t * 2.2) * 0.04;
             item.modelNodes.wingR.rotation.z = -Math.sin(t * 2.2) * 0.04;
+          } else if (type === 'jetzilla') {
+            // Swept mecha delta-wing flare & subtle thruster hum on pedestal
+            item.modelNodes.wingL.rotation.y = Math.sin(t * 2.0) * 0.05;
+            item.modelNodes.wingR.rotation.y = -Math.sin(t * 2.0) * 0.05;
+            item.modelNodes.wingL.rotation.z = 0.06 + Math.sin(t * 2.4) * 0.03;
+            item.modelNodes.wingR.rotation.z = -0.06 - Math.sin(t * 2.4) * 0.03;
+            if (item.modelNodes.jetFlame) {
+              const p = 0.45 + Math.sin(t * 14.0) * 0.14;
+              item.modelNodes.jetFlame.scale.set(0.6, 0.6, p);
+            }
           } else if (
             type === 'la_superior_combinacion' ||
             type === 'canneloni_dragoni' ||

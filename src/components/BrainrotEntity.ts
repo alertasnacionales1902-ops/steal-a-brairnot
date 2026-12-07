@@ -51,6 +51,7 @@ import {
   buildTocTocSahurModel,
   buildDinGoriGorgoniModel,
   buildTimerOctopusiModel,
+  buildSuperCannoneModel,
   BrainrotModelNodes,
   LuckyBlockTheme,
 } from './BrainrotModels';
@@ -113,7 +114,8 @@ export type BrainrotType =
   | 'el_castigo_combinacion'
   | 'toc_toc_sahur'
   | 'din_gori_gorgoni'
-  | 'timer_octopusi';
+  | 'timer_octopusi'
+  | 'super_cannone';
 
 export type WaveMutationType =
   | 'normal'
@@ -826,6 +828,15 @@ export const BRAINROT_TYPES: Record<BrainrotType, BrainrotData> = {
     color: 0x22c55e,
     speechText: '🐙⏰ ¡Timer Octopusi Absolute! $255M/s',
   },
+  super_cannone: {
+    id: 'super_cannone',
+    name: 'Super Cannone',
+    rarity: 'Eternal',
+    price: 35000000000, // $35B
+    incomePerSec: 215000000, // Exact $215M/s
+    color: 0xdc2626,
+    speechText: '💣🔥 ¡SUPER CANNONE Eternal! $215M/s',
+  },
 };
 
 export class BrainrotEntity {
@@ -1075,6 +1086,9 @@ export class BrainrotEntity {
     } else if (type === 'timer_octopusi') {
       this.modelNodes = buildTimerOctopusiModel(false);
       this.modelGroup.add(this.modelNodes.mainGroup);
+    } else if (type === 'super_cannone') {
+      this.modelNodes = buildSuperCannoneModel(false);
+      this.modelGroup.add(this.modelNodes.mainGroup);
     } else if (type === 'six_seven') {
       this.createSixSevenModel();
     } else if (type === 'fishini_mechinini') {
@@ -1127,6 +1141,7 @@ export class BrainrotEntity {
     if (type === 'toc_toc_sahur') ringColor = 0xd97706;
     if (type === 'din_gori_gorgoni') ringColor = 0x4b5320;
     if (type === 'timer_octopusi') ringColor = 0x22c55e;
+    if (type === 'super_cannone') ringColor = 0xdc2626;
 
     const ringMat = new THREE.MeshBasicMaterial({
       color: ringColor,
@@ -3009,384 +3024,457 @@ export class BrainrotEntity {
       }
     } else if (this.type === 'garbagzilla') {
       // -------------------------------------------------------------------
-      // GARBAGZILLA DYNAMIC TRANSFORMER CYCLE:
-      // Total 8.0s loop:
-      // 0.0s - 2.8s: High-speed Green Garbage Truck driving with engine rumble & wheel spin (2.8s)
-      // 2.8s - 4.2s: Spectacular multi-stage mechanical transformation into mecha (1.4s)
-      // 4.2s - 7.2s: Colossal Juggernaut Robot sprinting down the conveyor (3.0s)
-      // 7.2s - 8.0s: High-speed mechanical transformation back to truck (0.8s)
+      // GARBAGZILLA TRANSFORMER CONVEYOR CYCLE (8.0s loop):
+      // 0.0s - 2.6s: Heavy Garbage Truck Cruise (wheels spin, amber beacons strobe, suspension sway)
+      // 2.6s - 4.2s: Multi-Stage Mechanical Transformer Unfolding (truck splits -> limbs/backContainer unfold -> stomp lock)
+      // 4.2s - 7.1s: Heavy Mecha Sprint (torso twist, high leg drive, arm pump, backpack inertia, beacons & footfalls)
+      // 7.1s - 8.0s: Mechanical Fold-Back into Truck Mode
       // -------------------------------------------------------------------
       const cycleDuration = 8.0;
       const cycleTime = this.animTime % cycleDuration;
       const truck = this.modelNodes?.truckGroup;
       const robot = this.modelNodes?.robotGroup;
+      const torso = this.modelNodes?.gzTorso;
+      const backPack = this.modelNodes?.backContainer;
+      const beacons = this.modelNodes?.gzBeacons;
 
-      // Ensure the master wheelGroup NEVER orbits around (0,0,0) - wheels stay in place!
       if (this.modelNodes?.wheelGroup) {
         this.modelNodes.wheelGroup.rotation.x = 0;
       }
 
-      if (cycleTime < 2.8) {
-        // ==========================================
-        // PHASE 1: TRUCK CRUISE MODE (0.0s - 2.8s)
-        // ==========================================
+      // Alternating strobe beacons across truck/robot modes
+      if (beacons) {
+        beacons.forEach((bcn, idx) => {
+          const mat = bcn.material as THREE.MeshStandardMaterial;
+          if (mat && 'emissiveIntensity' in mat) {
+            const flash = Math.sin(this.animTime * 11.0 + idx * Math.PI) > 0 ? 2.1 : 0.45;
+            mat.emissiveIntensity = flash;
+          }
+        });
+      }
+
+      if (cycleTime < 2.6) {
+        // PHASE 1: TRUCK CRUISE (0.0s - 2.6s)
         if (truck) {
           truck.visible = true;
           truck.scale.set(1, 1, 1);
           truck.position.set(0, 0, 0);
-
-          // Authentic heavy truck vehicle physics: forward thrust & suspension sway
-          truck.rotation.x = -0.035 + Math.sin(this.animTime * 14.0) * 0.015;
-          truck.rotation.z = Math.sin(this.animTime * 8.0) * 0.018;
-          truck.rotation.y = Math.sin(this.animTime * 5.0) * 0.02;
+          truck.rotation.x = -0.03 + Math.sin(this.animTime * 14.0) * 0.016;
+          truck.rotation.z = Math.sin(this.animTime * 7.5) * 0.02;
+          truck.rotation.y = Math.sin(this.animTime * 4.5) * 0.025;
         }
         if (robot) {
           robot.visible = false;
         }
 
-        // Heavy diesel engine rumble on vertical position
-        const rumble = Math.sin(this.animTime * 32.0) * 0.025;
+        const rumble = Math.sin(this.animTime * 34.0) * 0.026;
         this.group.position.y = this.position.y + rumble;
 
-        // Individual wheel rolling in place on their own axles (que esten en su sitio!)
         if (this.modelNodes?.truckWheels) {
           for (const wheel of this.modelNodes.truckWheels) {
-            wheel.rotation.x += delta * 15.0;
+            wheel.rotation.x += delta * 16.0;
           }
         }
       } else if (cycleTime < 4.2) {
-        // ==========================================
-        // PHASE 2: DYNAMIC TRANSFORMATION TRUCK -> MECHA (2.8s - 4.2s)
-        // ==========================================
-        const t = (cycleTime - 2.8) / 1.4; // 0.0 to 1.0
+        // PHASE 2: MECHANICAL TRANSFORMER UNFOLDING (2.6s - 4.2s)
+        const t = (cycleTime - 2.6) / 1.6;
 
-        if (t < 0.4) {
-          // Sub-stage 2A (0% - 40%): Truck rears back on rear suspension, cab unlocks & rises!
-          const subT = t / 0.4;
+        if (t < 0.34) {
+          // 2A: Truck brakes hard, lifts front axle & unlocks chassis
+          const subT = t / 0.34;
+          const ease = subT * subT;
           if (truck) {
             truck.visible = true;
-            truck.rotation.x = -subT * 0.42; // Rears up on hind tires
-            truck.position.y = subT * 0.5;
-            const s = 1.0 - subT * 0.4;
-            truck.scale.set(s, s, s);
+            truck.rotation.x = -ease * 0.45;
+            truck.position.y = ease * 0.42;
+            const sx = 1.0 + ease * 0.12;
+            const sy = 1.0 - ease * 0.14;
+            const sz = 1.0 - ease * 0.32;
+            truck.scale.set(sx, sy, sz);
           }
           if (robot) {
-            robot.visible = true;
-            const sRobot = Math.max(0.01, subT * 0.6);
-            robot.scale.set(sRobot, sRobot, sRobot);
-            robot.position.y = 0;
-            if (this.modelNodes?.armL && this.modelNodes?.armR) {
-              this.modelNodes.armL.rotation.z = 1.2;
-              this.modelNodes.armR.rotation.z = -1.2;
-            }
+            robot.visible = false;
           }
-          // High-frequency mechanical shifting shudder
-          const shudder = Math.sin(this.animTime * 45.0) * 0.06;
-          this.group.position.y = this.position.y + shudder;
-        } else if (t < 0.75) {
-          // Sub-stage 2B (40% - 75%): Legs stomp down, arms punch out, cab becomes chest!
-          const subT = (t - 0.4) / 0.35;
-          if (truck) {
-            truck.visible = false;
-          }
-          if (robot) {
-            robot.visible = true;
-            const sRobot = 0.6 + subT * 0.4;
-            robot.scale.set(sRobot, sRobot, sRobot);
-            robot.rotation.x = (1 - subT) * 0.35; // Transitioning from rear tilt to upright
-
-            // Arms unfold with powerful hydraulic extension
-            if (this.modelNodes?.armL && this.modelNodes?.armR) {
-              this.modelNodes.armL.rotation.z = (1 - subT) * 1.2 + 0.15;
-              this.modelNodes.armR.rotation.z = -((1 - subT) * 1.2 + 0.15);
-              this.modelNodes.armL.rotation.x = -0.4 + subT * 0.5;
-              this.modelNodes.armR.rotation.x = -0.4 + subT * 0.5;
-            }
-            // Legs plant onto the asphalt
-            if (this.modelNodes?.legFL && this.modelNodes?.legFR) {
-              this.modelNodes.legFL.rotation.x = (1 - subT) * 0.6;
-              this.modelNodes.legFR.rotation.x = -(1 - subT) * 0.6;
-            }
-          }
-          const shudder = Math.sin(this.animTime * 40.0) * 0.05;
-          this.group.position.y = this.position.y + shudder;
-        } else {
-          // Sub-stage 2C (75% - 100%): Head deploys, massive rear garbage container locks in, battle stance!
-          const subT = (t - 0.75) / 0.25;
+          this.group.position.y = this.position.y + Math.sin(this.animTime * 48.0) * 0.06;
+        } else if (t < 0.76) {
+          // 2B: Robot limbs & compactor unfold cleanly from folded truck geometry
+          const subT = (t - 0.34) / 0.42;
+          const smooth = 1 - Math.pow(1 - subT, 3);
           if (truck) truck.visible = false;
           if (robot) {
             robot.visible = true;
             robot.scale.set(1, 1, 1);
-            robot.rotation.x = (1 - subT) * 0.1;
-            robot.rotation.z = 0;
+            robot.position.set(0, (1 - smooth) * -0.45 + Math.sin(smooth * Math.PI) * 0.25, 0);
+            robot.rotation.x = (1 - smooth) * 0.48;
+            robot.rotation.z = Math.sin(subT * Math.PI * 3) * 0.04;
+            robot.rotation.y = 0;
 
-            // Head deploys upward with antenna snap
-            if (this.modelNodes?.head) {
-              this.modelNodes.head.position.y = 3.6 + subT * 0.22;
-              this.modelNodes.head.rotation.x = (1 - subT) * 0.25;
+            if (torso) {
+              torso.rotation.set((1 - smooth) * -0.35, 0, 0);
             }
-            // Arms flex into ready power fists
+            if (backPack) {
+              // Compactor hinges from flat truck bed (0.78 rad) into upright rear backpack (0)
+              backPack.rotation.x = (1 - smooth) * 0.78;
+            }
+            if (this.modelNodes?.head) {
+              this.modelNodes.head.position.y = 3.35 + smooth * 0.49;
+              this.modelNodes.head.rotation.x = (1 - smooth) * 0.45;
+            }
             if (this.modelNodes?.armL && this.modelNodes?.armR) {
-              this.modelNodes.armL.rotation.x = 0.1 + Math.sin(subT * Math.PI) * 0.3;
-              this.modelNodes.armR.rotation.x = 0.1 - Math.sin(subT * Math.PI) * 0.3;
-              this.modelNodes.armL.rotation.z = 0.12;
-              this.modelNodes.armR.rotation.z = -0.12;
+              // Arms unfold outward from tucked side fenders
+              this.modelNodes.armL.rotation.z = (1 - smooth) * 1.25 + 0.14;
+              this.modelNodes.armR.rotation.z = -((1 - smooth) * 1.25 + 0.14);
+              this.modelNodes.armL.rotation.x = (1 - smooth) * -1.35 + 0.1;
+              this.modelNodes.armR.rotation.x = (1 - smooth) * -1.35 + 0.1;
             }
             if (this.modelNodes?.legFL && this.modelNodes?.legFR) {
-              this.modelNodes.legFL.rotation.x = 0;
-              this.modelNodes.legFR.rotation.x = 0;
+              // Legs kick out from folded undercarriage
+              this.modelNodes.legFL.rotation.x = (1 - smooth) * -1.15;
+              this.modelNodes.legFR.rotation.x = (1 - smooth) * -1.05;
             }
           }
-          // Hero landing thump bounce
-          const landingBounce = Math.sin(subT * Math.PI) * 0.18;
-          this.group.position.y = this.position.y + landingBounce;
+          this.group.position.y = this.position.y + Math.sin(this.animTime * 42.0) * 0.045;
+        } else {
+          // 2C: Heavy ground stomp & chest lock-in
+          const subT = (t - 0.76) / 0.24;
+          if (truck) truck.visible = false;
+          if (robot) {
+            robot.visible = true;
+            robot.scale.set(1, 1, 1);
+            robot.position.set(0, 0, 0);
+            robot.rotation.set((1 - subT) * 0.12, 0, 0);
+
+            if (torso) torso.rotation.set(0, 0, 0);
+            if (backPack) backPack.rotation.x = Math.sin(subT * Math.PI) * -0.08;
+            if (this.modelNodes?.head) {
+              this.modelNodes.head.position.y = 3.84;
+              this.modelNodes.head.rotation.set(Math.sin(subT * Math.PI) * 0.14, 0, 0);
+            }
+            if (this.modelNodes?.armL && this.modelNodes?.armR) {
+              this.modelNodes.armL.rotation.x = 0.15 + Math.sin(subT * Math.PI) * 0.35;
+              this.modelNodes.armR.rotation.x = 0.15 - Math.sin(subT * Math.PI) * 0.35;
+              this.modelNodes.armL.rotation.z = 0.14;
+              this.modelNodes.armR.rotation.z = -0.14;
+            }
+            if (this.modelNodes?.legFL && this.modelNodes?.legFR) {
+              this.modelNodes.legFL.rotation.set(0, 0, 0);
+              this.modelNodes.legFR.rotation.set(0, 0, 0);
+            }
+          }
+          this.group.position.y = this.position.y + Math.sin(subT * Math.PI) * 0.2;
         }
-      } else if (cycleTime < 7.2) {
-        // ==========================================
-        // PHASE 3: COLOSSAL JUGGERNAUT MECHA SPRINT (4.2s - 7.2s)
-        // ==========================================
-        if (truck) {
-          truck.visible = false;
-        }
+      } else if (cycleTime < 7.1) {
+        // PHASE 3: DETAILED HEAVY MECHA RUNNING (4.2s - 7.1s)
+        if (truck) truck.visible = false;
         if (robot) {
           robot.visible = true;
           robot.scale.set(1, 1, 1);
           robot.position.set(0, 0, 0);
 
-          // Aggressive forward charge angle (leaning into the run like a charging mech)
-          robot.rotation.x = 0.18;
           const runPhase = cycleTime - 4.2;
-          const runRate = 10.5;
+          const runRate = 11.0;
           const stride = Math.sin(runPhase * runRate);
+          const doubleStep = Math.abs(stride);
 
-          // Dynamic shoulder & torso roll with each heavy stride
-          robot.rotation.z = stride * 0.07;
-          robot.rotation.y = -stride * 0.05;
+          // Forward aggressive charge lean + shoulder roll
+          robot.rotation.x = 0.22 + doubleStep * 0.05;
+          robot.rotation.z = stride * 0.065;
+          robot.rotation.y = -stride * 0.04;
 
-          // Heavy robot stomping bounce (impact with the belt)
-          const stompBounce = Math.abs(stride) * 0.42;
+          // Torso counter-twists dynamically with arm drive
+          if (torso) {
+            torso.rotation.y = stride * 0.16;
+            torso.rotation.z = -stride * 0.05;
+            torso.rotation.x = Math.sin(runPhase * runRate * 2.0) * 0.045;
+          }
+
+          // Heavy compactor backpack inertial bounce on back
+          if (backPack) {
+            backPack.rotation.x = -0.05 + doubleStep * 0.1;
+          }
+
+          // Double-peak heavy mecha footstep bounce
+          const stompBounce = Math.pow(doubleStep, 1.35) * 0.44;
           this.group.position.y = this.position.y + stompBounce;
 
-          // Powerful arm pumping with mechanical fists
+          // Pumping hydraulic arms
           if (this.modelNodes?.armL && this.modelNodes?.armR) {
-            this.modelNodes.armL.rotation.x = stride * 1.15;
-            this.modelNodes.armR.rotation.x = -stride * 1.15;
-            this.modelNodes.armL.rotation.z = 0.18;
-            this.modelNodes.armR.rotation.z = -0.18;
+            this.modelNodes.armL.rotation.x = stride * 1.18;
+            this.modelNodes.armR.rotation.x = -stride * 1.18;
+            this.modelNodes.armL.rotation.z = 0.2 + Math.max(0, stride) * 0.1;
+            this.modelNodes.armR.rotation.z = -0.2 - Math.max(0, -stride) * 0.1;
           }
 
-          // Massive robotic leg strides with knee driving
+          // High knee drive leg strides with subtle outward stance
           if (this.modelNodes?.legFL && this.modelNodes?.legFR) {
-            this.modelNodes.legFL.rotation.x = -stride * 1.1;
-            this.modelNodes.legFR.rotation.x = stride * 1.1;
+            this.modelNodes.legFL.rotation.x = -stride * 1.08;
+            this.modelNodes.legFR.rotation.x = stride * 1.08;
+            this.modelNodes.legFL.rotation.z = 0.04;
+            this.modelNodes.legFR.rotation.z = -0.04;
           }
 
-          // Determined robot head tracking forward with impact nods
+          // Head tracks forward and counter-balances torso twist
           if (this.modelNodes?.head) {
-            this.modelNodes.head.rotation.x = 0.16 + Math.sin(runPhase * runRate * 2.0) * 0.09;
-            this.modelNodes.head.rotation.y = Math.sin(runPhase * 3.0) * 0.14;
+            this.modelNodes.head.position.y = 3.84;
+            this.modelNodes.head.rotation.x = 0.14 + Math.sin(runPhase * runRate * 2.0) * 0.08;
+            this.modelNodes.head.rotation.y = -stride * 0.1 + Math.sin(runPhase * 3.0) * 0.1;
           }
         }
       } else {
-        // ==========================================
-        // PHASE 4: HIGH-SPEED TRANSFORMATION BACK TO TRUCK (7.2s - 8.0s)
-        // ==========================================
-        const tBack = (cycleTime - 7.2) / 0.8; // 0.0 to 1.0
+        // PHASE 4: MECHANICAL FOLD-BACK INTO TRUCK MODE (7.1s - 8.0s)
+        const tBack = (cycleTime - 7.1) / 0.9;
+        const smooth = tBack * tBack * (3 - 2 * tBack);
 
-        if (robot) {
-          robot.visible = true;
-          const sRobot = Math.max(0.01, 1.0 - tBack);
-          robot.scale.set(sRobot, sRobot, sRobot);
-          robot.rotation.x = (1 - tBack) * 0.18;
-
-          // Arms fold smoothly into side panels
-          if (this.modelNodes?.armL && this.modelNodes?.armR) {
-            this.modelNodes.armL.rotation.z = tBack * 0.9;
-            this.modelNodes.armR.rotation.z = -tBack * 0.9;
+        if (smooth < 0.65) {
+          // 4A: Robot folds limbs & compactor down toward truck silhouette
+          const subT = smooth / 0.65;
+          if (truck) truck.visible = false;
+          if (robot) {
+            robot.visible = true;
+            robot.scale.set(1, 1, 1);
+            robot.position.set(0, -subT * 0.4, 0);
+            robot.rotation.x = (1 - subT) * 0.22 + subT * 0.38;
+            robot.rotation.z = 0;
+            robot.rotation.y = 0;
+            if (torso) torso.rotation.set(0, 0, 0);
+            if (backPack) backPack.rotation.x = subT * 0.72;
+            if (this.modelNodes?.armL && this.modelNodes?.armR) {
+              this.modelNodes.armL.rotation.z = 0.15 + subT * 1.1;
+              this.modelNodes.armR.rotation.z = -0.15 - subT * 1.1;
+              this.modelNodes.armL.rotation.x = -subT * 1.2;
+              this.modelNodes.armR.rotation.x = -subT * 1.2;
+            }
+            if (this.modelNodes?.legFL && this.modelNodes?.legFR) {
+              this.modelNodes.legFL.rotation.x = -subT * 1.1;
+              this.modelNodes.legFR.rotation.x = -subT * 1.1;
+            }
+            if (this.modelNodes?.head) {
+              this.modelNodes.head.position.y = 3.84 - subT * 0.48;
+            }
           }
-          // Head tucks down into cab
-          if (this.modelNodes?.head) {
-            this.modelNodes.head.position.y = 3.82 - tBack * 0.35;
+        } else {
+          // 4B: Truck settles onto suspension & spins up wheels
+          const subT = (smooth - 0.65) / 0.35;
+          if (robot) robot.visible = false;
+          if (truck) {
+            truck.visible = true;
+            truck.scale.set(1, 1, 1);
+            truck.rotation.x = (1 - subT) * -0.32;
+            truck.position.y = (1 - subT) * 0.35;
+          }
+          if (this.modelNodes?.truckWheels) {
+            for (const wheel of this.modelNodes.truckWheels) {
+              wheel.rotation.x += delta * 12.0;
+            }
           }
         }
-        if (truck) {
-          truck.visible = true;
-          const sTruck = Math.min(1.0, Math.max(0.01, tBack * 1.2));
-          truck.scale.set(sTruck, sTruck, sTruck);
-          truck.rotation.x = (1 - tBack) * -0.25;
-          truck.position.y = (1 - tBack) * 0.4;
-        }
 
-        // Mechanical slide shudder
-        const shudder = Math.sin(this.animTime * 40.0) * 0.05;
-        this.group.position.y = this.position.y + shudder;
+        this.group.position.y = this.position.y + Math.sin(this.animTime * 42.0) * 0.045;
       }
     } else if (this.type === 'jetzilla') {
       // -------------------------------------------------------------------
-      // JETZILLA ETERNAL TRANSFORMER CONVEYOR CYCLE:
-      // User request:
-      // "la animacion de la franja roja,es como que no tiene brazos ni piernas primero,
-      //  vuela un poco da una voltereta y salen los brazos y piernas, y anda... y asi repetivamente"
-      // Total 8.0s loop:
-      // 0.0s - 2.5s: Jet Flight Mode - Arms & legs retracted, tilts forward, supersonic hover with roaring thrusters!
-      // 2.5s - 3.8s: Full 360-degree aerial backflip loop (la voltereta en el aire!)
-      // 3.8s - 4.5s: Limbs deploy! Arms and legs pop out and lock into place with mechanical hydraulics
-      // 4.5s - 7.2s: Mecha Robot Walking Mode - Heavy stomping steps down the conveyor (y anda...)
-      // 7.2s - 8.0s: Limbs retract back into jet chassis, thrusters reignite, preparing for the next flight loop!
+      // JETZILLA TRANSFORMER CONVEYOR CYCLE (8.0s loop):
+      // 0.0s - 2.5s: Supersonic Stealth Fighter Jet cruising with banking & roaring cyan afterburners
+      // 2.5s - 3.85s: 360-deg Aerial Backflip ("la voltereta") + Mid-Air Transformer Unfolding
+      // 3.85s - 4.45s: Hero landing crouch & wing lock
+      // 4.45s - 7.15s: High-speed Armored Mecha Sprint (torso twist, pumping arms, knee drive, wing flare)
+      // 7.15s - 8.0s: Limbs fold back into stealth fighter jet & afterburner take-off
       // -------------------------------------------------------------------
       const cycleDuration = 8.0;
       const cycleTime = this.animTime % cycleDuration;
-      const limbs = this.modelNodes?.robotLimbsGroup;
+      const jetMode = this.modelNodes?.jzJetGroup;
+      const robotMode = this.modelNodes?.robotGroup;
+      const torso = this.modelNodes?.gzTorso;
       const thruster = this.modelNodes?.jetFlame;
+      const wL = this.modelNodes?.wingL;
+      const wR = this.modelNodes?.wingR;
 
       if (cycleTime < 2.5) {
-        // ========================================================
-        // PHASE 1: JET FLIGHT (No arms or legs, supersonic hover)
-        // ========================================================
-        if (limbs) {
-          limbs.visible = false;
-          limbs.scale.set(0.001, 0.001, 0.001);
+        // PHASE 1: SUPERSONIC FIGHTER JET FLIGHT (0.0s - 2.5s)
+        if (jetMode) {
+          jetMode.visible = true;
+          jetMode.scale.set(1, 1, 1);
+          jetMode.rotation.x = 0.04 + Math.sin(this.animTime * 4.5) * 0.035;
+          jetMode.rotation.z = Math.sin(this.animTime * 2.4) * 0.24;
+          jetMode.rotation.y = Math.sin(this.animTime * 2.4) * 0.08;
         }
+        if (robotMode) {
+          robotMode.visible = false;
+        }
+
+        this.modelGroup.rotation.set(0, 0, 0);
+        this.group.position.y = this.position.y + 1.85 + Math.sin(this.animTime * 3.8) * 0.22;
+      } else if (cycleTime < 3.85) {
+        // PHASE 2: AERIAL BACKFLIP ("LA VOLTERETA") + MID-AIR TRANSFORMER UNFOLD (2.5s - 3.85s)
+        const flipProgress = (cycleTime - 2.5) / 1.35;
+        const flipAngle = flipProgress * Math.PI * 2;
+        const loopArc = Math.sin(flipProgress * Math.PI) * 2.45;
+
+        if (flipProgress < 0.52) {
+          // 2A: Fighter jet pulls up into high-G backflip loop
+          if (jetMode) {
+            jetMode.visible = true;
+            jetMode.rotation.set(flipAngle, 0, Math.sin(flipProgress * Math.PI * 2) * 0.2);
+          }
+          if (robotMode) robotMode.visible = false;
+          this.modelGroup.rotation.set(0, 0, 0);
+        } else {
+          // 2B: Mid-air Transformer swap! Limbs, wings & cockpit torso unfold cleanly mid-flip
+          const unfoldT = (flipProgress - 0.52) / 0.48;
+          const ease = 1 - Math.pow(1 - unfoldT, 3);
+          if (jetMode) jetMode.visible = false;
+          if (robotMode) {
+            robotMode.visible = true;
+            robotMode.rotation.set(0, 0, 0);
+          }
+          this.modelGroup.rotation.x = flipAngle;
+          this.modelGroup.rotation.z = Math.sin(flipProgress * Math.PI * 2) * 0.14;
+          this.modelGroup.rotation.y = 0;
+
+          if (torso) torso.rotation.set(0, 0, 0);
+          if (wL && wR) {
+            wL.rotation.y = (1 - ease) * -0.85;
+            wR.rotation.y = (1 - ease) * 0.85;
+            wL.rotation.z = (1 - ease) * -0.45 + 0.08;
+            wR.rotation.z = (1 - ease) * 0.45 - 0.08;
+          }
+          if (this.modelNodes?.armL && this.modelNodes?.armR) {
+            this.modelNodes.armL.rotation.z = (1 - ease) * 1.15 + 0.22;
+            this.modelNodes.armR.rotation.z = -((1 - ease) * 1.15 + 0.22);
+            this.modelNodes.armL.rotation.x = (1 - ease) * -1.1;
+            this.modelNodes.armR.rotation.x = (1 - ease) * -1.1;
+          }
+          if (this.modelNodes?.legL && this.modelNodes?.legR) {
+            this.modelNodes.legL.rotation.x = (1 - ease) * -1.25;
+            this.modelNodes.legR.rotation.x = (1 - ease) * -1.15;
+          }
+          if (thruster) {
+            thruster.visible = true;
+            thruster.scale.set(1.1, 1.1, 1.35);
+          }
+        }
+
+        this.group.position.y = this.position.y + 1.85 + loopArc;
+      } else if (cycleTime < 4.45) {
+        // PHASE 3: HERO LANDING & BATTLE LOCK (3.85s - 4.45s)
+        const deployT = (cycleTime - 3.85) / 0.6;
+        const smooth = 1 - Math.pow(1 - deployT, 2);
+
+        if (jetMode) jetMode.visible = false;
+        if (robotMode) robotMode.visible = true;
+
         if (thruster) {
-          thruster.visible = true;
-          const flamePulse = 1.0 + Math.sin(this.animTime * 25.0) * 0.25;
-          thruster.scale.set(1.0, 1.0, flamePulse);
+          thruster.visible = deployT < 0.78;
+          const dim = Math.max(0.12, 1 - deployT);
+          thruster.scale.set(dim, dim, dim * 1.15);
         }
 
-        // Supersonic forward jet tilt & aerodynamic wave banking
-        this.modelGroup.rotation.x = -0.38 + Math.sin(this.animTime * 4.0) * 0.04;
-        this.modelGroup.rotation.z = Math.sin(this.animTime * 2.2) * 0.16;
-        this.modelGroup.rotation.y = 0;
+        this.modelGroup.rotation.set((1 - smooth) * 0.22, 0, 0);
+        this.group.position.y = this.position.y + (1 - smooth) * 1.85;
 
-        // Hover height above the red conveyor strip
-        const hoverHeight = 1.8 + Math.sin(this.animTime * 3.5) * 0.22;
-        this.group.position.y = this.position.y + hoverHeight;
-
-      } else if (cycleTime < 3.8) {
-        // ========================================================
-        // PHASE 2: LA VOLTERETA (360-degree aerial loop / backflip)
-        // ========================================================
-        const flipProgress = (cycleTime - 2.5) / 1.3; // 0 to 1
-        const flipAngle = flipProgress * Math.PI * 2; // 0 to 360 degrees
-
-        if (limbs) {
-          limbs.visible = false;
-          limbs.scale.set(0.001, 0.001, 0.001);
+        if (wL && wR) {
+          wL.rotation.set(0, 0, 0.08 * smooth);
+          wR.rotation.set(0, 0, -0.08 * smooth);
         }
-        if (thruster) {
-          thruster.visible = true;
-          thruster.scale.set(1.15, 1.15, 1.4);
-        }
-
-        // Full 360-degree backflip rotation
-        this.modelGroup.rotation.x = -0.38 + flipAngle;
-        // Aerodynamic barrel sway during loop
-        this.modelGroup.rotation.z = Math.sin(flipProgress * Math.PI * 2) * 0.22;
-        this.modelGroup.rotation.y = 0;
-
-        // Arcs high into the air during the somersault loop (+2.4m apex)
-        const loopArc = Math.sin(flipProgress * Math.PI) * 2.4;
-        this.group.position.y = this.position.y + 1.8 + loopArc;
-
-      } else if (cycleTime < 4.5) {
-        // ========================================================
-        // PHASE 3: SALEN LOS BRAZOS Y PIERNAS (Transformation deployment)
-        // ========================================================
-        const deployProgress = (cycleTime - 3.8) / 0.7; // 0 to 1
-        const easeDeploy = Math.min(1.0, Math.sin((deployProgress * Math.PI) / 2) * 1.08); // Springy mechanical pop-out
-
-        if (limbs) {
-          limbs.visible = true;
-          const s = Math.max(0.001, easeDeploy);
-          limbs.scale.set(s, s, s);
-        }
-        if (thruster) {
-          // Thruster flames throttle down as robot deploys
-          thruster.visible = deployProgress < 0.8;
-          const dim = Math.max(0.1, 1 - deployProgress);
-          thruster.scale.set(dim, dim, dim);
-        }
-
-        // Smoothly transitions upright to robot posture
-        this.modelGroup.rotation.x = (1 - deployProgress) * -0.38;
-        this.modelGroup.rotation.z = 0;
-        this.modelGroup.rotation.y = 0;
-
-        // Descends smoothly from flight altitude down towards walking contact
-        const landingY = (1 - deployProgress) * 1.8;
-        this.group.position.y = this.position.y + landingY;
-
-        // Arms reach out as they lock in
         if (this.modelNodes?.armL && this.modelNodes?.armR) {
-          this.modelNodes.armL.rotation.z = 0.4 * (1 - deployProgress);
-          this.modelNodes.armR.rotation.z = -0.4 * (1 - deployProgress);
+          this.modelNodes.armL.rotation.z = 0.22 - smooth * 0.1;
+          this.modelNodes.armR.rotation.z = -0.22 + smooth * 0.1;
+          this.modelNodes.armL.rotation.x = Math.sin(deployT * Math.PI) * 0.28;
+          this.modelNodes.armR.rotation.x = Math.sin(deployT * Math.PI) * 0.28;
         }
-
-      } else if (cycleTime < 7.2) {
-        // ========================================================
-        // PHASE 4: Y ANDA... (Heavy mecha robot walking down red lane)
-        // ========================================================
-        const walkTime = cycleTime - 4.5;
-        const walkFreq = 7.0;
+        if (this.modelNodes?.legL && this.modelNodes?.legR) {
+          this.modelNodes.legL.rotation.x = Math.sin(deployT * Math.PI) * -0.25;
+          this.modelNodes.legR.rotation.x = Math.sin(deployT * Math.PI) * -0.25;
+        }
+      } else if (cycleTime < 7.15) {
+        // PHASE 4: DETAILED ARMORED MECHA SPRINT (4.45s - 7.15s)
+        const walkTime = cycleTime - 4.45;
+        const walkFreq = 9.5;
         const stride = Math.sin(walkTime * walkFreq);
+        const stepImpact = Math.abs(stride);
 
-        if (limbs) {
-          limbs.visible = true;
-          limbs.scale.set(1, 1, 1);
-        }
+        if (jetMode) jetMode.visible = false;
+        if (robotMode) robotMode.visible = true;
         if (thruster) {
-          thruster.visible = false;
+          thruster.visible = true;
+          const boost = 0.45 + stepImpact * 0.45;
+          thruster.scale.set(0.65, 0.65, boost);
         }
 
-        // Robot upright posture
-        this.modelGroup.rotation.x = 0.05 + Math.abs(stride) * 0.03;
-        this.modelGroup.rotation.z = stride * 0.04;
+        this.modelGroup.rotation.x = 0.16 + stepImpact * 0.04;
+        this.modelGroup.rotation.z = stride * 0.05;
         this.modelGroup.rotation.y = 0;
 
-        // Stomping walk height bounce
-        const footBounce = Math.abs(stride) * 0.16;
+        if (torso) {
+          torso.rotation.y = stride * 0.14;
+          torso.rotation.z = -stride * 0.04;
+        }
+        if (wL && wR) {
+          wL.rotation.y = -0.08 + stepImpact * 0.12;
+          wR.rotation.y = 0.08 - stepImpact * 0.12;
+          wL.rotation.z = 0.06 + stepImpact * 0.06;
+          wR.rotation.z = -0.06 - stepImpact * 0.06;
+        }
+
+        const footBounce = Math.pow(stepImpact, 1.3) * 0.26;
         this.group.position.y = this.position.y + footBounce;
 
-        // Alternating heavy mechanical leg strides
         if (this.modelNodes?.legL && this.modelNodes?.legR) {
-          this.modelNodes.legL.rotation.x = stride * 0.62;
-          this.modelNodes.legR.rotation.x = -stride * 0.62;
+          this.modelNodes.legL.rotation.x = stride * 0.9;
+          this.modelNodes.legR.rotation.x = -stride * 0.9;
         }
-
-        // Alternating powerful robotic arm swings
         if (this.modelNodes?.armL && this.modelNodes?.armR) {
-          this.modelNodes.armL.rotation.x = -stride * 0.52;
-          this.modelNodes.armR.rotation.x = stride * 0.52;
-          this.modelNodes.armL.rotation.z = 0.1;
-          this.modelNodes.armR.rotation.z = -0.1;
+          this.modelNodes.armL.rotation.x = -stride * 0.85;
+          this.modelNodes.armR.rotation.x = stride * 0.85;
+          this.modelNodes.armL.rotation.z = 0.14;
+          this.modelNodes.armR.rotation.z = -0.14;
         }
-
-        // Subtle disciplined posture while walking (toned down per user request)
         if (this.modelNodes?.head) {
-          this.modelNodes.head.rotation.y = Math.sin(walkTime * 1.5) * 0.02;
+          this.modelNodes.head.rotation.y = -stride * 0.08;
+          this.modelNodes.head.rotation.x = 0.08;
         }
-
       } else {
-        // ========================================================
-        // PHASE 5: LIMBS RETRACT & TAKES OFF (Prepares for next cycle)
-        // ========================================================
-        const retractProgress = (cycleTime - 7.2) / 0.8; // 0 to 1
-        const sRetract = Math.max(0.001, 1.0 - retractProgress);
+        // PHASE 5: FOLD BACK TO FIGHTER JET & AFTERBURNER TAKE-OFF (7.15s - 8.0s)
+        const retractT = (cycleTime - 7.15) / 0.85;
+        const smooth = retractT * retractT * (3 - 2 * retractT);
 
-        if (limbs) {
-          limbs.scale.set(sRetract, sRetract, sRetract);
-          limbs.visible = sRetract > 0.05;
-        }
-        if (thruster) {
-          thruster.visible = true;
-          const ign = Math.min(1.0, retractProgress * 1.5);
-          thruster.scale.set(ign, ign, ign * 1.2);
+        if (smooth < 0.52) {
+          const subT = smooth / 0.52;
+          if (jetMode) jetMode.visible = false;
+          if (robotMode) robotMode.visible = true;
+          if (torso) torso.rotation.set(0, 0, 0);
+          if (wL && wR) {
+            wL.rotation.y = -subT * 0.85;
+            wR.rotation.y = subT * 0.85;
+            wL.rotation.z = -subT * 0.45;
+            wR.rotation.z = subT * 0.45;
+          }
+          if (this.modelNodes?.armL && this.modelNodes?.armR) {
+            this.modelNodes.armL.rotation.z = 0.14 + subT * 1.05;
+            this.modelNodes.armR.rotation.z = -0.14 - subT * 1.05;
+            this.modelNodes.armL.rotation.x = -subT * 1.1;
+            this.modelNodes.armR.rotation.x = -subT * 1.1;
+          }
+          if (this.modelNodes?.legL && this.modelNodes?.legR) {
+            this.modelNodes.legL.rotation.x = -subT * 1.2;
+            this.modelNodes.legR.rotation.x = -subT * 1.2;
+          }
+          if (thruster) {
+            thruster.visible = true;
+            thruster.scale.set(0.95, 0.95, 1.35);
+          }
+          this.modelGroup.rotation.x = -subT * 0.25;
+        } else {
+          const subT = (smooth - 0.52) / 0.48;
+          if (robotMode) robotMode.visible = false;
+          if (jetMode) {
+            jetMode.visible = true;
+            jetMode.rotation.set((1 - subT) * -0.25 + 0.04, 0, 0);
+          }
+          this.modelGroup.rotation.set(0, 0, 0);
         }
 
-        // Tilts forward and rises into the air
-        this.modelGroup.rotation.x = retractProgress * -0.38;
-        this.modelGroup.rotation.z = 0;
-        this.group.position.y = this.position.y + retractProgress * 1.8;
+        this.group.position.y = this.position.y + smooth * 1.85;
       }
     } else if (this.type === 'el_toro_pistoloro') {
       // ========================================================
@@ -3917,6 +4005,66 @@ export class BrainrotEntity {
         }
         if (nodes.auraParticles) {
           nodes.auraParticles.rotation.y += delta * 2.6;
+        }
+      }
+    } else if (this.type === 'super_cannone') {
+      // Conveyor Walk: 3 front legs stomping, 2 rear spiked cart wheels rolling, 3 heads moving up/down differently, firing bombs from mouths!
+      const walkBounce = Math.abs(Math.sin(this.animTime * 4.8)) * 0.14;
+      this.group.position.y = this.position.y + walkBounce;
+      const nodes = this.modelNodes;
+      if (nodes) {
+        if (nodes.scLegs && nodes.scLegs.length === 3) {
+          nodes.scLegs[0].rotation.x = Math.sin(this.animTime * 4.8) * 0.42;
+          nodes.scLegs[1].rotation.x = Math.sin(this.animTime * 4.8 + Math.PI) * 0.42;
+          nodes.scLegs[2].rotation.x = Math.sin(this.animTime * 4.8 + 0.35) * 0.42;
+        }
+        if (nodes.scWheels && nodes.scWheels.length > 0) {
+          nodes.scWheels.forEach((wheel) => {
+            wheel.rotation.x += delta * 6.0;
+          });
+        }
+
+        // Staggered mouth cannon firing cycle while walking (3.6s -> 1 shot every 1.2s alternating heads 0, 1, 2)
+        const fireCycle = this.animTime % 3.6;
+        const headBaseY = [2.62, 2.54, 2.62];
+        const headBobSpeeds = [5.2, 3.7, 6.4];
+        const headBobPhases = [0.0, 2.1, 4.0];
+
+        if (nodes.scHeads && nodes.scHeads.length === 3) {
+          for (let i = 0; i < 3; i++) {
+            const bob = Math.sin(this.animTime * headBobSpeeds[i] + headBobPhases[i]) * 0.24;
+            const winStart = i * 1.2;
+            let fireProgress = -1;
+            if (fireCycle >= winStart && fireCycle < winStart + 0.85) {
+              fireProgress = (fireCycle - winStart) / 0.85;
+            }
+            const flashVal =
+              fireProgress >= 0 && fireProgress < 0.28
+                ? Math.sin((fireProgress / 0.28) * Math.PI)
+                : 0;
+
+            nodes.scHeads[i].position.y = headBaseY[i] + bob;
+            nodes.scHeads[i].rotation.x = -flashVal * 0.22;
+
+            if (nodes.scFlashes && nodes.scFlashes[i]) {
+              nodes.scFlashes[i].visible = flashVal > 0.08;
+              const fs = 0.65 + flashVal * 1.1;
+              nodes.scFlashes[i].scale.set(fs, fs, fs * 1.35);
+            }
+            if (nodes.scBombs && nodes.scBombs[i]) {
+              const showBomb = fireProgress >= 0.02 && fireProgress < 0.95;
+              nodes.scBombs[i].visible = showBomb;
+              if (showBomb) {
+                nodes.scBombs[i].position.z = 0.82 + fireProgress * 4.2;
+                nodes.scBombs[i].position.y = Math.sin(fireProgress * Math.PI) * 0.28 - fireProgress * 0.12;
+                nodes.scBombs[i].rotation.x += delta * 9.0;
+              }
+            }
+          }
+        }
+
+        if (nodes.auraParticles) {
+          nodes.auraParticles.rotation.y += delta * 2.8;
         }
       }
     } else if (this.type === 'six_seven') {

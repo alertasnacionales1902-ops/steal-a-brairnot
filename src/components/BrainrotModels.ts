@@ -81,6 +81,15 @@ export interface BrainrotModelNodes {
   clockSecondHand?: THREE.Group;
   clockGears?: THREE.Mesh[];
   bellHammer?: THREE.Group;
+  scHeads?: THREE.Group[];
+  scLegs?: THREE.Group[];
+  scWheels?: THREE.Group[];
+  scCartGroup?: THREE.Group;
+  scFlashes?: THREE.Group[];
+  scBombs?: THREE.Group[];
+  gzBeacons?: THREE.Mesh[];
+  gzTorso?: THREE.Group;
+  jzJetGroup?: THREE.Group;
 }
 
 export type LuckyBlockTheme = 'default' | 'mythic' | 'secret' | 'eternal' | 'admin';
@@ -3324,163 +3333,225 @@ export function buildGarbagzillaModel(forceRobot: boolean = false): BrainrotMode
   const mainGroup = new THREE.Group();
   mainGroup.name = 'Garbagzilla_Root';
 
-  // Overall scale: grande y alto (como el jugador pero un poco mas)
   const scale = 1.22;
   mainGroup.scale.set(scale, scale, scale);
 
-  // Materials
-  const greenMat = new THREE.MeshLambertMaterial({ color: 0x16a34a }); // Primary Garbage Truck Green
-  const darkGreenMat = new THREE.MeshLambertMaterial({ color: 0x14532d }); // Dark armor green
-  const lightGreenMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 }); // Accent stripe green
-  const grillBlackMat = new THREE.MeshLambertMaterial({ color: 0x0f172a }); // Radiator grill
-  const windshieldMat = new THREE.MeshLambertMaterial({ color: 0x1e293b }); // Tinted glass
-  const yellowLightMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 }); // Cab & headlights
-  const hazardYellowMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b }); // Hazard warning plate
-  const hazardBlackMat = new THREE.MeshLambertMaterial({ color: 0x111827 }); // Hazard stripes
-  const tireMat = new THREE.MeshLambertMaterial({ color: 0x18181b }); // Heavy rubber tires
-  const rimMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8 }); // Silver wheel hub
-  const metalMat = new THREE.MeshLambertMaterial({ color: 0x475569 }); // Structural joints
-  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.25, metalness: 0.85 }); // Exhaust stacks & hydraulics
+  // Remodeled PBR Transformer Materials
+  const greenMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.36, metalness: 0.34 });
+  const darkGreenMat = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.44, metalness: 0.4 });
+  const lightGreenMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.3, metalness: 0.25 });
+  const grillBlackMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.65 });
+  const windshieldMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.88 });
+  const yellowLightMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 1.15,
+    roughness: 0.22,
+  });
+  const cyanOpticMat = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8,
+    emissive: 0x0ea5e9,
+    emissiveIntensity: 1.5,
+    roughness: 0.18,
+  });
+  const hazardYellowMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.38, metalness: 0.22 });
+  const hazardBlackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55, metalness: 0.25 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.88, metalness: 0.08 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.82 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.72 });
+  const gunmetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.46, metalness: 0.68 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.9 });
+
+  const gzBeacons: THREE.Mesh[] = [];
 
   // ==========================================
-  // 1. ROBOT MODE GROUP (Image 1 - Base/Trophy)
+  // 1. REMODELED ROBOT MODE (Transformer Juggernaut)
   // ==========================================
   const robotGroup = new THREE.Group();
   robotGroup.name = 'Garbagzilla_Robot';
 
-  // Pelvis / Hip Core
-  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.65, 0.85), darkGreenMat);
-  pelvis.position.y = 1.95;
-  robotGroup.add(pelvis);
+  // Pelvis / Waist Core with armor skirts & hydraulic core
+  const pelvisGroup = new THREE.Group();
+  pelvisGroup.position.set(0, 1.92, 0);
+  const pelvisCore = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.52, 0.82), gunmetalMat);
+  pelvisGroup.add(pelvisCore);
+  const codpiece = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.94), darkGreenMat);
+  codpiece.position.set(0, -0.02, 0.06);
+  pelvisGroup.add(codpiece);
+  const waistPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.98), hazardYellowMat);
+  waistPlate.position.set(0, 0.16, 0.06);
+  pelvisGroup.add(waistPlate);
+  [-0.68, 0.68].forEach((xSkirt) => {
+    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.46, 0.76), greenMat);
+    skirt.position.set(xSkirt, -0.05, 0);
+    skirt.rotation.z = xSkirt > 0 ? -0.16 : 0.16;
+    pelvisGroup.add(skirt);
+  });
+  robotGroup.add(pelvisGroup);
 
-  // Torso / Chest (Garbage Truck Cab)
+  // Waist Spine Connector
+  const waistSpine = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 0.42, 10), metalMat);
+  waistSpine.position.set(0, 2.28, 0);
+  robotGroup.add(waistSpine);
+
+  // Torso / Chest (Sculpted Split Garbage Truck Cab)
   const torsoGroup = new THREE.Group();
-  torsoGroup.position.set(0, 2.85, 0);
+  torsoGroup.name = 'Garbagzilla_Torso';
+  torsoGroup.position.set(0, 2.86, 0);
 
-  // Main cab chest block
-  const chestMain = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.3, 1.25), greenMat);
-  torsoGroup.add(chestMain);
+  const chestCore = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.18, 1.18), darkGreenMat);
+  torsoGroup.add(chestCore);
 
-  // Front center black radiator grill
-  const grill = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.12), grillBlackMat);
-  grill.position.set(0, -0.15, 0.64);
-  torsoGroup.add(grill);
+  // Angled split cab chest armor panels
+  [-0.48, 0.48].forEach((xPanel) => {
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.05, 0.34), greenMat);
+    panel.position.set(xPanel, 0.04, 0.56);
+    panel.rotation.y = xPanel > 0 ? -0.14 : 0.14;
+    torsoGroup.add(panel);
 
-  // Horizontal grill slat lines
-  for (let s = -0.22; s <= 0.22; s += 0.11) {
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.04, 0.06), metalMat);
-    slat.position.set(0, -0.15 + s, 0.7);
+    const glass = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.4, 0.1), windshieldMat);
+    glass.position.set(xPanel, 0.34, 0.71);
+    glass.rotation.y = xPanel > 0 ? -0.14 : 0.14;
+    glass.rotation.x = -0.12;
+    torsoGroup.add(glass);
+
+    const wiper = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.03, 0.04), gunmetalMat);
+    wiper.position.set(xPanel, 0.18, 0.76);
+    wiper.rotation.z = xPanel > 0 ? 0.25 : -0.25;
+    torsoGroup.add(wiper);
+  });
+
+  // Glowing cyan spark reactor core in chest center
+  const reactorFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.16, 12), gunmetalMat);
+  reactorFrame.rotation.x = Math.PI / 2;
+  reactorFrame.position.set(0, 0.34, 0.65);
+  torsoGroup.add(reactorFrame);
+  const reactorGlow = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.18, 12), cyanOpticMat);
+  reactorGlow.rotation.x = Math.PI / 2;
+  reactorGlow.position.set(0, 0.34, 0.66);
+  torsoGroup.add(reactorGlow);
+
+  // Recessed Radiator Grill with Chrome Louvers
+  const grillHousing = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.54, 0.14), grillBlackMat);
+  grillHousing.position.set(0, -0.18, 0.66);
+  torsoGroup.add(grillHousing);
+  for (let s = -0.18; s <= 0.18; s += 0.09) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.035, 0.06), chromeMat);
+    slat.position.set(0, -0.18 + s, 0.73);
     torsoGroup.add(slat);
   }
 
-  // Yellow square headlights beside the grill
-  [-0.62, 0.62].forEach((xLight) => {
-    const light = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.08), yellowLightMat);
-    light.position.set(xLight, -0.15, 0.64);
-    torsoGroup.add(light);
+  // Heavy Front Bullbar & Dual LED Headlights
+  const chestBumper = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.24, 0.24), gunmetalMat);
+  chestBumper.position.set(0, -0.52, 0.66);
+  torsoGroup.add(chestBumper);
+  [-0.64, 0.64].forEach((xLight) => {
+    const hlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.12), gunmetalMat);
+    hlHousing.position.set(xLight, -0.18, 0.72);
+    torsoGroup.add(hlHousing);
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.06), yellowLightMat);
+    hl.position.set(xLight, -0.18, 0.77);
+    torsoGroup.add(hl);
   });
 
-  // Dark windshield
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.48, 0.12), windshieldMat);
-  windshield.position.set(0, 0.38, 0.63);
-  torsoGroup.add(windshield);
-
-  // Top roof visor with 3 yellow lights
-  const roofVisor = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.22, 1.2), darkGreenMat);
-  roofVisor.position.set(0, 0.68, 0.05);
-  torsoGroup.add(roofVisor);
-
-  // 3 Yellow roof clearance marker lights
-  [-0.34, 0, 0.34].forEach((xLight) => {
-    const cabLight = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.08), yellowLightMat);
-    cabLight.position.set(xLight, 0.76, 0.6);
-    torsoGroup.add(cabLight);
+  // Roof Visor Armor + Clearance Lights + Flashing Amber Beacons
+  const roofArmor = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.22, 1.24), darkGreenMat);
+  roofArmor.position.set(0, 0.68, 0.04);
+  torsoGroup.add(roofArmor);
+  [-0.32, 0, 0.32].forEach((xClr) => {
+    const clr = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.08), yellowLightMat);
+    clr.position.set(xClr, 0.76, 0.64);
+    torsoGroup.add(clr);
+  });
+  [-0.66, 0.66].forEach((xBcn) => {
+    const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.16, 10), yellowLightMat.clone());
+    bcn.position.set(xBcn, 0.86, 0.18);
+    torsoGroup.add(bcn);
+    gzBeacons.push(bcn);
   });
 
   // -------------------------------------------------------------------
-  // ELONGATED REAR GARBAGE COMPACTOR BACKPACK ("la cubeta grande de basura")
-  // User request: "digo yo pk lo de atras (el cubete de basura) esta hacia arriba,y no hacia atras. arreglalo."
-  // Container extends deep backwards (-Z) like a real garbage truck hopper / compactor bed!
+  // ARTICULATED REAR COMPACTOR BACKPACK ("la cubeta de basura" + Transformer Hinge)
   // -------------------------------------------------------------------
   const backContainer = new THREE.Group();
   backContainer.name = 'Garbagzilla_BackContainer';
-  backContainer.position.set(0, 0.25, -1.6);
+  backContainer.position.set(0, 0.26, -1.52);
 
-  // Main compactor container body (extends far backwards along Z-axis)
-  const containerBody = new THREE.Mesh(new THREE.BoxGeometry(1.95, 1.55, 3.2), darkGreenMat);
+  const containerBody = new THREE.Mesh(new THREE.BoxGeometry(1.94, 1.52, 3.1), darkGreenMat);
   backContainer.add(containerBody);
 
-  // Top roof chute along the backwards length
-  const containerRoof = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.28, 3.1), greenMat);
-  containerRoof.position.set(0, 0.9, 0);
+  const containerRoof = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.3, 2.95), greenMat);
+  containerRoof.position.set(0, 0.88, -0.02);
   backContainer.add(containerRoof);
 
-  // Warning beacon lights on top of container (front and rear)
-  [-0.6, 0.6].forEach((xBeacon) => {
-    const beaconRear = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.18, 10), yellowLightMat);
-    beaconRear.position.set(xBeacon, 1.1, -1.25);
-    backContainer.add(beaconRear);
-
-    const beaconFront = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.18, 10), yellowLightMat);
-    beaconFront.position.set(xBeacon, 1.1, 1.1);
-    backContainer.add(beaconFront);
+  // Side lime accent stripes & structural armor ribs
+  [-0.99, 0.99].forEach((xSide) => {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 2.85), lightGreenMat);
+    stripe.position.set(xSide, 0.12, 0);
+    backContainer.add(stripe);
   });
-
-  // Heavy reinforcement side ribs along the backwards length
-  for (let zRib = -1.2; zRib <= 1.2; zRib += 0.8) {
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.5, 0.16), greenMat);
+  for (let zRib = -1.15; zRib <= 1.15; zRib += 0.76) {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(2.06, 1.48, 0.16), greenMat);
     rib.position.set(0, 0, zRib);
     backContainer.add(rib);
   }
 
-  // Lower Compactor Hopper Tailgate (at the very rear, facing backwards)
-  const hopperTailgate = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.95, 0.45), greenMat);
-  hopperTailgate.position.set(0, -0.25, -1.62);
+  // Beacons on top of compactor
+  [-0.62, 0.62].forEach((xBeacon) => {
+    const bFront = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.18, 10), yellowLightMat.clone());
+    bFront.position.set(xBeacon, 1.1, 1.08);
+    backContainer.add(bFront);
+    gzBeacons.push(bFront);
+
+    const bRear = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.18, 10), yellowLightMat.clone());
+    bRear.position.set(xBeacon, 1.1, -1.22);
+    backContainer.add(bRear);
+    gzBeacons.push(bRear);
+  });
+
+  // Rear Hopper Tailgate + Hazard Stripes
+  const hopperTailgate = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.94, 0.44), greenMat);
+  hopperTailgate.position.set(0, -0.24, -1.58);
   backContainer.add(hopperTailgate);
-
-  // Yellow & Black Hazard Danger Stripes Plate on the rear tailgate face
-  const hazardPlate = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.32, 0.06), hazardYellowMat);
-  hazardPlate.position.set(0, -0.45, -1.86);
+  const hazardPlate = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.3, 0.06), hazardYellowMat);
+  hazardPlate.position.set(0, -0.45, -1.82);
   backContainer.add(hazardPlate);
-
   for (let s = -0.75; s <= 0.75; s += 0.3) {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.07), hazardBlackMat);
-    stripe.position.set(s, -0.45, -1.86);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.07), hazardBlackMat);
+    stripe.position.set(s, -0.45, -1.82);
     stripe.rotation.z = -0.4;
     backContainer.add(stripe);
   }
 
-  // Massive Hydraulic compactor cylinders connecting Torso to Container
+  // Hydraulic Compactor Rams & Twin Chrome Smokestacks with Heat Shields
   [-0.88, 0.88].forEach((xHyd) => {
-    const cylinderHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.2, 12), darkGreenMat);
-    cylinderHousing.position.set(xHyd, 0.1, 1.35);
-    backContainer.add(cylinderHousing);
-
-    const pistonRod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 12), chromeMat);
-    pistonRod.position.set(xHyd, 0.45, 1.35);
-    backContainer.add(pistonRod);
+    const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 1.15, 12), gunmetalMat);
+    housing.position.set(xHyd, 0.08, 1.32);
+    backContainer.add(housing);
+    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.1, 12), chromeMat);
+    piston.position.set(xHyd, 0.45, 1.32);
+    backContainer.add(piston);
   });
-
-  // Twin Chrome Exhaust Smokestacks rising high above the shoulders near front of container!
-  [-1.05, 1.05].forEach((xPipe) => {
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.7, 14), chromeMat);
-    pipe.position.set(xPipe, 0.95, 1.2);
-    backContainer.add(pipe);
-
-    // Slash-cut exhaust pipe tip
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.35, 14), chromeMat);
-    tip.position.set(xPipe, 2.4, 1.2);
+  [-1.08, 1.08].forEach((xPipe) => {
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 2.65, 14), chromeMat);
+    stack.position.set(xPipe, 0.95, 1.18);
+    backContainer.add(stack);
+    const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.05, 12, 1, false, 0, Math.PI), gunmetalMat);
+    guard.position.set(xPipe, 0.65, 1.18);
+    backContainer.add(guard);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.34, 14), chromeMat);
+    tip.position.set(xPipe, 2.38, 1.18);
     tip.rotation.z = xPipe > 0 ? 0.35 : -0.35;
     backContainer.add(tip);
   });
 
-  // Mounted vehicle wheels along the sides of the elongated rear container
+  // Side-mounted rear truck tires on backpack
   [-1.08, 1.08].forEach((xTire) => {
     [-0.55, 0.65].forEach((zTire) => {
       const backTire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 16), tireMat);
       backTire.rotation.z = Math.PI / 2;
-      backTire.position.set(xTire, -0.1, zTire);
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.24, 16), rimMat);
+      backTire.position.set(xTire, -0.12, zTire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.24, 16), rimMat);
       backTire.add(rim);
       backContainer.add(backTire);
     });
@@ -3489,231 +3560,250 @@ export function buildGarbagzillaModel(forceRobot: boolean = false): BrainrotMode
   torsoGroup.add(backContainer);
   robotGroup.add(torsoGroup);
 
-  // Head (Cab roof turret)
+  // Sculpted Transformer Head (Helmet + Crest + Cheek Guards + Glowing Visor)
   const head = new THREE.Group();
-  head.position.set(0, 3.82, 0.05);
-  const headCrown = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.38, 1.0), greenMat);
-  head.add(headCrown);
-  // Visor glowing yellow
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.18, 0.08), yellowLightMat);
-  visor.position.set(0, 0, 0.52);
+  head.name = 'Garbagzilla_Head';
+  head.position.set(0, 3.84, 0.08);
+  const helmet = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.66, 0.84), greenMat);
+  head.add(helmet);
+  const crestFin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.92), darkGreenMat);
+  crestFin.position.set(0, 0.36, -0.02);
+  head.add(crestFin);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.14, 0.24), hazardYellowMat);
+  brow.position.set(0, 0.22, 0.36);
+  head.add(brow);
+  const faceplate = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.44, 0.14), gunmetalMat);
+  faceplate.position.set(0, -0.08, 0.4);
+  head.add(faceplate);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.08), cyanOpticMat);
+  visor.position.set(0, 0.08, 0.46);
   head.add(visor);
-
-  // Ear antenna fins
-  [-0.68, 0.68].forEach((xFin) => {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.45, 0.42), darkGreenMat);
-    fin.position.set(xFin, 0.2, 0);
-    head.add(fin);
+  const chinGuard = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.18), metalMat);
+  chinGuard.position.set(0, -0.24, 0.42);
+  head.add(chinGuard);
+  [-0.5, 0.5].forEach((xFin) => {
+    const earMount = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.36, 0.44), darkGreenMat);
+    earMount.position.set(xFin, 0.06, 0.02);
+    head.add(earMount);
+    const antenna = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.55, 0.24), lightGreenMat);
+    antenna.position.set(xFin * 1.08, 0.38, -0.04);
+    antenna.rotation.x = -0.2;
+    head.add(antenna);
   });
   robotGroup.add(head);
 
-  // Left Robot Arm
+  // Articulated Heavy Transformer Arms
   const armL = new THREE.Group();
-  armL.position.set(-1.35, 3.1, 0);
-
-  const shoulderL = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.72), greenMat);
-  shoulderL.position.set(-0.25, 0, 0);
-  armL.add(shoulderL);
-
-  const bicepL = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), darkGreenMat);
-  bicepL.position.set(-0.25, -0.55, 0);
-  armL.add(bicepL);
-
-  const forearmL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.78, 0.6), greenMat);
-  forearmL.position.set(-0.25, -1.15, 0.05);
-  armL.add(forearmL);
-
-  // Robot hand claw with articulated fingers
-  const handL = new THREE.Group();
-  handL.position.set(-0.25, -1.6, 0.05);
-  const palmL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.36), darkGreenMat);
-  handL.add(palmL);
-  [-0.12, 0.02, 0.14].forEach((xFinger) => {
-    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.1), greenMat);
-    finger.position.set(xFinger, -0.18, 0.1);
-    handL.add(finger);
-  });
-  armL.add(handL);
-  robotGroup.add(armL);
-
-  // Right Robot Arm
+  armL.name = 'Garbagzilla_ArmL';
+  armL.position.set(-1.38, 3.16, 0);
   const armR = new THREE.Group();
-  armR.position.set(1.35, 3.1, 0);
+  armR.name = 'Garbagzilla_ArmR';
+  armR.position.set(1.38, 3.16, 0);
 
-  const shoulderR = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.72), greenMat);
-  shoulderR.position.set(0.25, 0, 0);
-  armR.add(shoulderR);
+  [armL, armR].forEach((arm, idx) => {
+    const sign = idx === 1 ? 1 : -1;
+    // Layered fender shoulder pauldron
+    const pauldronBase = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.72, 0.78), greenMat);
+    pauldronBase.position.set(sign * 0.22, 0.04, 0);
+    arm.add(pauldronBase);
+    const pauldronCap = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.22, 0.84), darkGreenMat);
+    pauldronCap.position.set(sign * 0.22, 0.38, 0);
+    pauldronCap.rotation.z = -sign * 0.16;
+    arm.add(pauldronCap);
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.28), yellowLightMat);
+    marker.position.set(sign * 0.61, 0.12, 0.12);
+    arm.add(marker);
 
-  const bicepR = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.5), darkGreenMat);
-  bicepR.position.set(0.25, -0.55, 0);
-  armR.add(bicepR);
+    // Hydraulic Bicep + Elbow Cylinder
+    const bicep = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.48), gunmetalMat);
+    bicep.position.set(sign * 0.22, -0.54, 0);
+    arm.add(bicep);
+    const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.54, 12), metalMat);
+    elbow.rotation.z = Math.PI / 2;
+    elbow.position.set(sign * 0.22, -0.84, 0);
+    arm.add(elbow);
 
-  const forearmR = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.78, 0.6), greenMat);
-  forearmR.position.set(0.25, -1.15, 0.05);
-  armR.add(forearmR);
+    // Armored Forearm Crusher + Piston
+    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.62), greenMat);
+    forearm.position.set(sign * 0.22, -1.24, 0.04);
+    arm.add(forearm);
+    const cuffHazard = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.14, 0.66), hazardYellowMat);
+    cuffHazard.position.set(sign * 0.22, -1.48, 0.04);
+    arm.add(cuffHazard);
+    const armPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 10), chromeMat);
+    armPiston.position.set(sign * 0.54, -1.14, -0.1);
+    arm.add(armPiston);
 
-  const handR = new THREE.Group();
-  handR.position.set(0.25, -1.6, 0.05);
-  const palmR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.36), darkGreenMat);
-  handR.add(palmR);
-  [-0.14, -0.02, 0.12].forEach((xFinger) => {
-    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.26, 0.1), greenMat);
-    finger.position.set(xFinger, -0.18, 0.1);
-    handR.add(finger);
+    // Crusher Claw Hand
+    const hand = new THREE.Group();
+    hand.position.set(sign * 0.22, -1.68, 0.06);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 0.38), gunmetalMat);
+    hand.add(palm);
+    [-0.14, 0, 0.14].forEach((xF) => {
+      const claw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.12), darkGreenMat);
+      claw.position.set(xF, -0.19, 0.1);
+      claw.rotation.x = 0.18;
+      hand.add(claw);
+    });
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.12), metalMat);
+    thumb.position.set(-sign * 0.2, -0.16, -0.1);
+    hand.add(thumb);
+    arm.add(hand);
   });
-  armR.add(handR);
+
+  robotGroup.add(armL);
   robotGroup.add(armR);
 
-  // Left Robot Leg
+  // Articulated Heavy Transformer Legs
   const legFL = new THREE.Group();
-  legFL.position.set(-0.52, 1.7, 0);
-
-  const thighL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.55), greenMat);
-  thighL.position.y = -0.38;
-  legFL.add(thighL);
-
-  const kneeL = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.56, 16), darkGreenMat);
-  kneeL.rotation.z = Math.PI / 2;
-  kneeL.position.set(0, -0.78, 0.05);
-  legFL.add(kneeL);
-
-  const shinL = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.88, 0.64), greenMat);
-  shinL.position.set(0, -1.22, 0);
-  legFL.add(shinL);
-
-  // Front shin armor plate
-  const shinPlateL = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.68, 0.14), darkGreenMat);
-  shinPlateL.position.set(0, -1.22, 0.36);
-  legFL.add(shinPlateL);
-
-  // Calf mounted wheel on outer left side (stays in place!)
-  const legWheelL = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 16), tireMat);
-  legWheelL.rotation.z = Math.PI / 2;
-  legWheelL.position.set(-0.4, -1.22, 0);
-  const legRimL = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.24, 16), rimMat);
-  legWheelL.add(legRimL);
-  legFL.add(legWheelL);
-
-  // Heavy robot foot with toes
-  const footL = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.28, 1.05), darkGreenMat);
-  footL.position.set(0, -1.72, 0.2);
-  legFL.add(footL);
-  robotGroup.add(legFL);
-
-  // Right Robot Leg
+  legFL.name = 'Garbagzilla_LegL';
+  legFL.position.set(-0.54, 1.72, 0);
   const legFR = new THREE.Group();
-  legFR.position.set(0.52, 1.7, 0);
+  legFR.name = 'Garbagzilla_LegR';
+  legFR.position.set(0.54, 1.72, 0);
 
-  const thighR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.55), greenMat);
-  thighR.position.y = -0.38;
-  legFR.add(thighR);
+  [legFL, legFR].forEach((leg, idx) => {
+    const sign = idx === 1 ? 1 : -1;
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.72, 0.56), greenMat);
+    thigh.position.y = -0.36;
+    leg.add(thigh);
+    const thighFrame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.62), gunmetalMat);
+    thighFrame.position.y = -0.36;
+    leg.add(thighFrame);
 
-  const kneeR = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.56, 16), darkGreenMat);
-  kneeR.rotation.z = Math.PI / 2;
-  kneeR.position.set(0, -0.78, 0.05);
-  legFR.add(kneeR);
+    const knee = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.6, 16), darkGreenMat);
+    knee.rotation.z = Math.PI / 2;
+    knee.position.set(0, -0.76, 0.04);
+    leg.add(knee);
+    const kneeShield = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.34, 0.24), hazardYellowMat);
+    kneeShield.position.set(0, -0.76, 0.28);
+    leg.add(kneeShield);
 
-  const shinR = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.88, 0.64), greenMat);
-  shinR.position.set(0, -1.22, 0);
-  legFR.add(shinR);
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.88, 0.66), greenMat);
+    shin.position.set(0, -1.24, 0);
+    leg.add(shin);
+    const shinPlate = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.7, 0.16), darkGreenMat);
+    shinPlate.position.set(0, -1.24, 0.38);
+    leg.add(shinPlate);
 
-  const shinPlateR = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.68, 0.14), darkGreenMat);
-  shinPlateR.position.set(0, -1.22, 0.36);
-  legFR.add(shinPlateR);
+    // Calf wheel mounted cleanly on outer side
+    const legWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.24, 16), tireMat);
+    legWheel.rotation.z = Math.PI / 2;
+    legWheel.position.set(sign * 0.42, -1.24, 0);
+    const legRim = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.26, 16), rimMat);
+    legWheel.add(legRim);
+    leg.add(legWheel);
 
-  // Calf mounted wheel on outer right side (stays in place!)
-  const legWheelR = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.22, 16), tireMat);
-  legWheelR.rotation.z = Math.PI / 2;
-  legWheelR.position.set(0.4, -1.22, 0);
-  const legRimR = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.24, 16), rimMat);
-  legWheelR.add(legRimR);
-  legFR.add(legWheelR);
+    // Bulldozer heavy foot with dual toe plates
+    const footMain = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.28, 1.06), darkGreenMat);
+    footMain.position.set(0, -1.72, 0.18);
+    leg.add(footMain);
+    [-0.2, 0.2].forEach((xToe) => {
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.34), metalMat);
+      toe.position.set(xToe, -1.76, 0.72);
+      leg.add(toe);
+    });
+  });
 
-  const footR = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.28, 1.05), darkGreenMat);
-  footR.position.set(0, -1.72, 0.2);
-  legFR.add(footR);
+  robotGroup.add(legFL);
   robotGroup.add(legFR);
-
   mainGroup.add(robotGroup);
 
   // ==========================================
-  // 2. TRUCK MODE GROUP (Image 2 - Garbage Truck)
+  // 2. REMODELED GARBAGE TRUCK MODE
   // ==========================================
   const truckGroup = new THREE.Group();
   truckGroup.name = 'Garbagzilla_Truck';
 
-  // Truck Chassis & Lower Frame
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.38, 4.6), darkGreenMat);
-  chassis.position.set(0, 0.55, 0);
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.38, 4.65), gunmetalMat);
+  chassis.position.set(0, 0.56, 0);
   truckGroup.add(chassis);
 
-  // Front Cab (Cabin)
-  const cabGroup = new THREE.Group();
-  cabGroup.position.set(0, 1.25, 1.35);
-
-  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.18, 1.55), greenMat);
-  cabGroup.add(cabBody);
-
-  // Cab sloped windshield
-  const truckWindshield = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.55, 0.12), windshieldMat);
-  truckWindshield.position.set(0, 0.24, 0.8);
-  truckWindshield.rotation.x = -0.15;
-  cabGroup.add(truckWindshield);
-
-  // Front Bumper
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.32, 0.3), darkGreenMat);
-  bumper.position.set(0, -0.45, 0.88);
-  cabGroup.add(bumper);
-
-  // Front Radiator Grill
-  const truckGrill = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.48, 0.1), grillBlackMat);
-  truckGrill.position.set(0, -0.18, 0.8);
-  cabGroup.add(truckGrill);
-
-  // Headlights
-  [-0.68, 0.68].forEach((xHeadlight) => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.08), yellowLightMat);
-    hl.position.set(xHeadlight, -0.18, 0.8);
-    cabGroup.add(hl);
+  // Side diesel fuel tanks on chassis
+  [-1.08, 1.08].forEach((xTank) => {
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.95, 12), chromeMat);
+    tank.rotation.x = Math.PI / 2;
+    tank.position.set(xTank, 0.55, 0.35);
+    truckGroup.add(tank);
   });
 
-  // 3 Roof lights
-  [-0.36, 0, 0.36].forEach((xLight) => {
+  // Sculpted Front Cab
+  const cabGroup = new THREE.Group();
+  cabGroup.position.set(0, 1.28, 1.35);
+  const cabBody = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.22, 1.56), greenMat);
+  cabGroup.add(cabBody);
+  const cabVisor = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.18, 1.62), darkGreenMat);
+  cabVisor.position.set(0, 0.56, 0.02);
+  cabGroup.add(cabVisor);
+
+  const truckWindshield = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.54, 0.12), windshieldMat);
+  truckWindshield.position.set(0, 0.24, 0.8);
+  truckWindshield.rotation.x = -0.14;
+  cabGroup.add(truckWindshield);
+
+  // Side cab mirrors
+  [-1.02, 1.02].forEach((xMir) => {
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.16), gunmetalMat);
+    mir.position.set(xMir, 0.22, 0.58);
+    cabGroup.add(mir);
+  });
+
+  // Heavy Bullbar & Chrome Louver Grille
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.34, 0.32), gunmetalMat);
+  bumper.position.set(0, -0.46, 0.88);
+  cabGroup.add(bumper);
+  const truckGrill = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.48, 0.12), grillBlackMat);
+  truckGrill.position.set(0, -0.18, 0.8);
+  cabGroup.add(truckGrill);
+  for (let s = -0.16; s <= 0.16; s += 0.08) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.03, 0.06), chromeMat);
+    slat.position.set(0, -0.18 + s, 0.86);
+    cabGroup.add(slat);
+  }
+
+  [-0.68, 0.68].forEach((xHl) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.2, 0.08), yellowLightMat);
+    hl.position.set(xHl, -0.18, 0.81);
+    cabGroup.add(hl);
+  });
+  [-0.36, 0, 0.36].forEach((xRl) => {
     const rl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 0.08), yellowLightMat);
-    rl.position.set(xLight, 0.64, 0.68);
+    rl.position.set(xRl, 0.66, 0.72);
     cabGroup.add(rl);
+  });
+  [-0.62, 0.62].forEach((xBcn) => {
+    const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.16, 10), yellowLightMat.clone());
+    bcn.position.set(xBcn, 0.72, 0.2);
+    cabGroup.add(bcn);
+    gzBeacons.push(bcn);
   });
   truckGroup.add(cabGroup);
 
-  // Rear Compactor Garbage Container (Truck Mode - Elongated)
+  // Rear Compactor Bed (Truck Mode)
   const compactorGroup = new THREE.Group();
-  compactorGroup.position.set(0, 1.6, -0.85);
-
-  const truckContainerBody = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.75, 3.2), greenMat);
+  compactorGroup.position.set(0, 1.62, -0.86);
+  const truckContainerBody = new THREE.Mesh(new THREE.BoxGeometry(2.12, 1.74, 3.2), greenMat);
   compactorGroup.add(truckContainerBody);
-
-  // Top sloped hood of garbage container
-  const truckContainerRoof = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.38, 3.0), darkGreenMat);
-  truckContainerRoof.position.set(0, 0.98, -0.08);
+  const truckContainerRoof = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.38, 3.0), darkGreenMat);
+  truckContainerRoof.position.set(0, 0.98, -0.06);
   compactorGroup.add(truckContainerRoof);
-
-  // Side accent stripes (light green)
-  [-1.07, 1.07].forEach((xStripe) => {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.18, 2.9), lightGreenMat);
-    stripe.position.set(xStripe, 0, 0);
+  for (let zRib = -1.15; zRib <= 1.15; zRib += 0.76) {
+    const tRib = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.66, 0.14), darkGreenMat);
+    tRib.position.set(0, 0, zRib);
+    compactorGroup.add(tRib);
+  }
+  [-1.1, 1.1].forEach((xStripe) => {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18, 2.95), lightGreenMat);
+    stripe.position.set(xStripe, 0.12, 0);
     compactorGroup.add(stripe);
   });
 
-  // Rear hopper tailgate
-  const hopper = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.45, 0.45), darkGreenMat);
+  const hopper = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.45, 0.46), darkGreenMat);
   hopper.position.set(0, -0.1, -1.7);
   compactorGroup.add(hopper);
-
-  // Hazard striped bumper at rear of truck
-  const truckHazard = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.28, 0.06), hazardYellowMat);
+  const truckHazard = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.28, 0.06), hazardYellowMat);
   truckHazard.position.set(0, -0.65, -1.94);
   compactorGroup.add(truckHazard);
-
   for (let s = -0.75; s <= 0.75; s += 0.3) {
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.07), hazardBlackMat);
     stripe.position.set(s, -0.65, -1.94);
@@ -3721,30 +3811,21 @@ export function buildGarbagzillaModel(forceRobot: boolean = false): BrainrotMode
     compactorGroup.add(stripe);
   }
 
-  // Twin Chrome Vertical Exhaust Stacks behind Cab
   [-1.08, 1.08].forEach((xPipe) => {
-    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.0, 12), chromeMat);
-    stack.position.set(xPipe, 0.6, 0.95);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 2.05, 12), chromeMat);
+    stack.position.set(xPipe, 0.62, 0.95);
     compactorGroup.add(stack);
   });
-
   truckGroup.add(compactorGroup);
 
-  // -------------------------------------------------------------------
-  // 6 HEAVY RUBBER TRUCK WHEELS WITH INDIVIDUAL AXLES
-  // User request: "aparte las ruedas dan vueltas. que esten en su sitio."
-  // Crucial: Each wheel is stored in truckWheels array and rotates on its OWN center,
-  // NOT rotating wheelGroup around (0,0,0) which was displacing the wheels!
-  // -------------------------------------------------------------------
+  // 6 Heavy Truck Wheels (rotating cleanly on individual axle centers)
   const wheelGroup = new THREE.Group();
   wheelGroup.name = 'Garbagzilla_WheelGroup';
-
   const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.28, 16);
   wheelGeo.rotateZ(Math.PI / 2);
   const rimGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.3, 16);
   rimGeo.rotateZ(Math.PI / 2);
 
-  // Exact wheel axle socket locations: Front (Z = 1.4), Middle (Z = -0.5), Rear (Z = -1.7)
   const wheelPositions: [number, number, number][] = [
     [-1.08, 0.4, 1.4],
     [1.08, 0.4, 1.4],
@@ -3755,36 +3836,43 @@ export function buildGarbagzillaModel(forceRobot: boolean = false): BrainrotMode
   ];
 
   const truckWheels: THREE.Mesh[] = [];
-
   wheelPositions.forEach(([wx, wy, wz]) => {
-    // Each tire mesh is anchored at its exact axle position (wx, wy, wz)
     const tire = new THREE.Mesh(wheelGeo, tireMat);
     tire.position.set(wx, wy, wz);
-
     const rim = new THREE.Mesh(rimGeo, rimMat);
     tire.add(rim);
-
-    // Lug nuts on the rim for heavy-duty truck detailing
     for (let i = 0; i < 6; i++) {
       const angle = (i / 6) * Math.PI * 2;
       const lug = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.32, 6), metalMat);
       lug.position.set(Math.cos(angle) * 0.13, 0, Math.sin(angle) * 0.13);
       tire.add(lug);
     }
-
     wheelGroup.add(tire);
     truckWheels.push(tire);
   });
   truckGroup.add(wheelGroup);
-
   mainGroup.add(truckGroup);
 
-  // Visibility toggle for base trophy vs conveyor transformation
+  // Eternal Green/Amber Industrial Aura Particles
+  const pCount = 28;
+  const pGeo = new THREE.BufferGeometry();
+  const pPos = new Float32Array(pCount * 3);
+  for (let i = 0; i < pCount; i++) {
+    const angle = (i / pCount) * Math.PI * 2;
+    const r = 1.95 + Math.random() * 0.85;
+    pPos[i * 3] = Math.cos(angle) * r;
+    pPos[i * 3 + 1] = 0.4 + Math.random() * 3.4;
+    pPos[i * 3 + 2] = Math.sin(angle) * r;
+  }
+  pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+  const pMat = new THREE.PointsMaterial({ color: 0x4ade80, size: 0.24, transparent: true, opacity: 0.78 });
+  const auraParticles = new THREE.Points(pGeo, pMat);
+  mainGroup.add(auraParticles);
+
   if (forceRobot) {
     truckGroup.visible = false;
     robotGroup.visible = true;
   } else {
-    // Default to truck initially
     truckGroup.visible = true;
     robotGroup.visible = false;
   }
@@ -3793,6 +3881,9 @@ export function buildGarbagzillaModel(forceRobot: boolean = false): BrainrotMode
     mainGroup,
     truckGroup,
     robotGroup,
+    gzTorso: torsoGroup,
+    backContainer,
+    gzBeacons,
     head,
     armL,
     armR,
@@ -3800,6 +3891,7 @@ export function buildGarbagzillaModel(forceRobot: boolean = false): BrainrotMode
     legFR,
     wheelGroup,
     truckWheels,
+    auraParticles,
   };
 }
 
@@ -8946,104 +9038,292 @@ export function buildJetzillaModel(forceRobot: boolean = false): BrainrotModelNo
   const mainGroup = new THREE.Group();
   mainGroup.name = 'Jetzilla_Root';
 
-  // Overall scale: grande, imponente mecha Transformer
   const scale = 1.25;
   mainGroup.scale.set(scale, scale, scale);
 
-  // Materials strictly matching image:
-  // White armor (#f1f5f9), Military Olive Green (#4d7c0f), Orange Beak (#f97316),
-  // Orange Accents (#fb923c), Tactical Visor (#0f172a), Yellow Eyes (#fef08a)
-  const whiteArmorMat = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
-  const greenArmorMat = new THREE.MeshLambertMaterial({ color: 0x4d7c0f });
-  const darkGreenMat = new THREE.MeshLambertMaterial({ color: 0x365314 });
-  const orangeBeakMat = new THREE.MeshLambertMaterial({ color: 0xf97316 });
-  const orangeAccentMat = new THREE.MeshLambertMaterial({ color: 0xfb923c });
-  const visorMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
-  const eyesMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+  // Remodeled PBR Aerospace Mecha Materials
+  const whiteArmorMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.28, metalness: 0.36 });
+  const greenArmorMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.4, metalness: 0.35 });
+  const darkGreenMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.46, metalness: 0.38 });
+  const orangeBeakMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3, metalness: 0.28 });
+  const orangeAccentMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.3, metalness: 0.28 });
+  const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.92 });
+  const eyesMat = new THREE.MeshStandardMaterial({
+    color: 0xfef08a,
+    emissive: 0xfacc15,
+    emissiveIntensity: 1.45,
+    roughness: 0.18,
+  });
   const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-  const blackMechMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-  const metalJointMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  const blackMechMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.44, metalness: 0.72 });
+  const metalJointMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.36, metalness: 0.78 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.9 });
   const thrusterFlameMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.92 });
   const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  // 1. JET FUSELAGE / TORSO (Jet core)
-  const jetFuselage = new THREE.Group();
-  jetFuselage.name = 'Jetzilla_Fuselage';
-  mainGroup.add(jetFuselage);
+  // =========================================================
+  // 1. SLEEK STEALTH FIGHTER JET MODE (True Jet Alt-Mode)
+  // =========================================================
+  const jzJetGroup = new THREE.Group();
+  jzJetGroup.name = 'Jetzilla_FighterJet';
 
-  // Center cockpit chest block
-  const chestMain = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.45, 1.35), whiteArmorMat);
-  chestMain.position.y = 2.95;
+  const jetBody = new THREE.Group();
+  jetBody.position.set(0, 1.95, 0);
+  jzJetGroup.add(jetBody);
+
+  // Main fuselage core
+  const jetCore = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.62, 3.25), whiteArmorMat);
+  jetBody.add(jetCore);
+  const dorsalSpine = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.26, 2.75), greenArmorMat);
+  dorsalSpine.position.set(0, 0.38, -0.18);
+  jetBody.add(dorsalSpine);
+
+  // Tapered nose & supersonic orange nosecone
+  const noseBody = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.46, 0.88), whiteArmorMat);
+  noseBody.position.set(0, -0.02, 1.92);
+  jetBody.add(noseBody);
+  const jetNoseconeGeo = new THREE.ConeGeometry(0.42, 1.35, 8);
+  jetNoseconeGeo.rotateX(Math.PI / 2);
+  const jetNosecone = new THREE.Mesh(jetNoseconeGeo, orangeBeakMat);
+  jetNosecone.position.set(0, -0.04, 2.95);
+  jetNosecone.scale.set(1.05, 0.68, 1.0);
+  jetBody.add(jetNosecone);
+
+  // Glossy tinted fighter bubble canopy
+  const canopyBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.34, 1.38), visorMat);
+  canopyBase.position.set(0, 0.44, 0.92);
+  canopyBase.rotation.x = 0.08;
+  jetBody.add(canopyBase);
+  const canopyFrame = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 0.16), orangeAccentMat);
+  canopyFrame.position.set(0, 0.52, 0.62);
+  jetBody.add(canopyFrame);
+
+  // Side turbine air intakes & intake cowlings
+  [-0.78, 0.78].forEach((xInt) => {
+    const cowling = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 2.15), greenArmorMat);
+    cowling.position.set(xInt, -0.02, 0.12);
+    jetBody.add(cowling);
+    const intakeMouth = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.12), blackMechMat);
+    intakeMouth.position.set(xInt, -0.02, 1.22);
+    jetBody.add(intakeMouth);
+    const intakeBore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.08), new THREE.MeshBasicMaterial({ color: 0x020617 }));
+    intakeBore.position.set(xInt, -0.02, 1.26);
+    jetBody.add(intakeBore);
+  });
+
+  // Swept Mach Delta Wings + Wingtip Orange Stabilizers + Underwing Missiles
+  [-1, 1].forEach((dir) => {
+    const jWing = new THREE.Group();
+    jWing.position.set(dir * 0.92, 0.02, -0.18);
+
+    const wingMain = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.12, 1.32), whiteArmorMat);
+    wingMain.position.set(dir * 1.1, 0, -0.22);
+    wingMain.rotation.y = dir * 0.28;
+    jWing.add(wingMain);
+
+    const wingFlap = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.09, 0.42), greenArmorMat);
+    wingFlap.position.set(dir * 1.05, 0, -0.78);
+    wingFlap.rotation.y = dir * 0.22;
+    jWing.add(wingFlap);
+
+    const tipFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 1.08), orangeAccentMat);
+    tipFin.position.set(dir * 2.22, 0.08, -0.45);
+    jWing.add(tipFin);
+
+    // Tactical wing missile
+    const missileBody = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.18, 10), whiteArmorMat);
+    missileBody.rotation.x = Math.PI / 2;
+    missileBody.position.set(dir * 1.25, -0.14, 0.05);
+    jWing.add(missileBody);
+    const missileTip = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.28, 10), orangeBeakMat);
+    missileTip.rotation.x = Math.PI / 2;
+    missileTip.position.set(dir * 1.25, -0.14, 0.76);
+    jWing.add(missileTip);
+
+    jetBody.add(jWing);
+  });
+
+  // Canted Twin V-Tail Vertical Stabilizers
+  [-0.56, 0.56].forEach((xTail) => {
+    const vTail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.08, 0.78), whiteArmorMat);
+    vTail.position.set(xTail, 0.65, -1.25);
+    vTail.rotation.z = xTail > 0 ? -0.34 : 0.34;
+    vTail.rotation.x = -0.25;
+    jetBody.add(vTail);
+
+    const vTailStripe = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.68), orangeAccentMat);
+    vTailStripe.position.set(xTail * 1.15, 0.96, -1.35);
+    vTailStripe.rotation.z = xTail > 0 ? -0.34 : 0.34;
+    vTailStripe.rotation.x = -0.25;
+    jetBody.add(vTailStripe);
+  });
+
+  // Twin Jet Afterburners
+  [-0.36, 0.36].forEach((xNoz) => {
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.52, 16), blackMechMat);
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position.set(xNoz, 0, -1.75);
+    jetBody.add(nozzle);
+
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.35, 16), thrusterFlameMat);
+    flame.rotation.x = -Math.PI / 2;
+    flame.position.set(xNoz, 0, -2.55);
+    jetBody.add(flame);
+
+    const core = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.82, 12), flameCoreMat);
+    core.rotation.x = -Math.PI / 2;
+    core.position.set(xNoz, 0, -2.3);
+    jetBody.add(core);
+  });
+
+  mainGroup.add(jzJetGroup);
+
+  // =========================================================
+  // 2. REMODELED AERIAL TRANSFORMER ROBOT MODE
+  // =========================================================
+  const robotGroup = new THREE.Group();
+  robotGroup.name = 'Jetzilla_Robot';
+  mainGroup.add(robotGroup);
+
+  // Upper Torso & Cockpit Chest
+  const torsoGroup = new THREE.Group();
+  torsoGroup.name = 'Jetzilla_Torso';
+  torsoGroup.position.set(0, 2.96, 0);
+  robotGroup.add(torsoGroup);
+
+  const chestMain = new THREE.Mesh(new THREE.BoxGeometry(1.58, 1.32, 1.24), whiteArmorMat);
   chestMain.castShadow = true;
-  jetFuselage.add(chestMain);
+  torsoGroup.add(chestMain);
 
-  // Center white chest armor crest
-  const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.1, 0.25), whiteArmorMat);
-  chestPlate.position.set(0, 2.85, 0.72);
-  jetFuselage.add(chestPlate);
+  // Sloped Cockpit Canopy Chest Core + Orange Collar Trim
+  const chestCanopy = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.92, 0.32), visorMat);
+  chestCanopy.position.set(0, 0.04, 0.64);
+  chestCanopy.rotation.x = 0.14;
+  torsoGroup.add(chestCanopy);
+  const chestCrest = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.16, 0.36), orangeAccentMat);
+  chestCrest.position.set(0, 0.44, 0.62);
+  torsoGroup.add(chestCrest);
 
-  // Dual black square jet air intakes flanking center
+  // Twin Air Intakes flanking Chest
   [-0.58, 0.58].forEach((xIntake) => {
-    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.16), blackMechMat);
-    intake.position.set(xIntake, 3.15, 0.72);
-    jetFuselage.add(intake);
-
-    const innerHole = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.08), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-    innerHole.position.set(xIntake, 3.15, 0.77);
-    jetFuselage.add(innerHole);
+    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.22), blackMechMat);
+    intake.position.set(xIntake, 0.24, 0.64);
+    torsoGroup.add(intake);
+    const bore = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.08), new THREE.MeshBasicMaterial({ color: 0x000000 }));
+    bore.position.set(xIntake, 0.24, 0.74);
+    torsoGroup.add(bore);
   });
 
-  // Green side shoulder/chest armor plates
-  [-0.95, 0.95].forEach((xSide) => {
-    const sidePlate = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.25, 1.3), greenArmorMat);
-    sidePlate.position.set(xSide, 2.95, 0);
-    jetFuselage.add(sidePlate);
+  // Olive side shoulder armor & folded chest landing gear wheels
+  [-0.92, 0.92].forEach((xSide) => {
+    const sidePlate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.18, 1.22), greenArmorMat);
+    sidePlate.position.set(xSide, 0.02, 0);
+    torsoGroup.add(sidePlate);
   });
-
-  // Dual Landing Gear Wheels mounted at chest/lower torso sides
-  [-0.65, 0.65].forEach((xWheel) => {
-    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.22, 16), blackMechMat);
+  [-0.64, 0.64].forEach((xWheel) => {
+    const wheelHub = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.22, 16), blackMechMat);
     wheelHub.rotation.z = Math.PI / 2;
-    wheelHub.position.set(xWheel, 2.45, 0.55);
-    jetFuselage.add(wheelHub);
-
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.24, 12), metalJointMat);
+    wheelHub.position.set(xWheel, -0.46, 0.54);
+    torsoGroup.add(wheelHub);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.24, 12), chromeMat);
     rim.rotation.z = Math.PI / 2;
-    rim.position.set(xWheel, 2.45, 0.55);
-    jetFuselage.add(rim);
+    rim.position.set(xWheel, -0.46, 0.54);
+    torsoGroup.add(rim);
   });
 
-  // 2. HEAD & JET NOSECONE (Aerodynamic falcon jet head)
+  // Waist Turbine Core
+  const waistCore = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.34, 10), metalJointMat);
+  waistCore.position.set(0, -0.78, 0);
+  torsoGroup.add(waistCore);
+
+  // Articulated Left & Right Swept Delta Wings on Backpack
+  const wingL = new THREE.Group();
+  wingL.name = 'Jetzilla_WingL';
+  wingL.position.set(-0.78, 0.22, -0.58);
+  const wingR = new THREE.Group();
+  wingR.name = 'Jetzilla_WingR';
+  wingR.position.set(0.78, 0.22, -0.58);
+
+  [wingL, wingR].forEach((wingSide, idx) => {
+    const dir = idx === 1 ? 1 : -1;
+    const wingMesh = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.12, 0.92), whiteArmorMat);
+    wingMesh.position.set(dir * 1.05, 0.12, -0.18);
+    wingMesh.rotation.y = dir * 0.22;
+    wingMesh.rotation.z = dir * 0.12;
+    wingSide.add(wingMesh);
+
+    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.09, 0.36), greenArmorMat);
+    flapMesh.position.set(dir * 1.0, 0.06, -0.52);
+    flapMesh.rotation.y = dir * 0.18;
+    flapMesh.rotation.z = dir * 0.12;
+    wingSide.add(flapMesh);
+
+    const tipMesh = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.98), orangeAccentMat);
+    tipMesh.position.set(dir * 2.15, 0.28, -0.26);
+    wingSide.add(tipMesh);
+
+    const wingMissile = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.95, 10), whiteArmorMat);
+    wingMissile.rotation.x = Math.PI / 2;
+    wingMissile.position.set(dir * 1.15, -0.04, -0.05);
+    wingSide.add(wingMissile);
+    const missileWarhead = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 10), orangeBeakMat);
+    missileWarhead.rotation.x = Math.PI / 2;
+    missileWarhead.position.set(dir * 1.15, -0.04, 0.52);
+    wingSide.add(missileWarhead);
+  });
+  torsoGroup.add(wingL);
+  torsoGroup.add(wingR);
+
+  // Dual Rear Backpack Thrusters
+  const jetFlame = new THREE.Group();
+  jetFlame.name = 'Jetzilla_Thrusters';
+  jetFlame.position.set(0, -0.08, -0.82);
+
+  [-0.42, 0.42].forEach((xNozzle) => {
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.46, 16), blackMechMat);
+    nozzle.rotation.x = Math.PI / 2;
+    nozzle.position.set(xNozzle, 0, 0);
+    jetFlame.add(nozzle);
+
+    const flameGeo = new THREE.ConeGeometry(0.22, 0.98, 16);
+    flameGeo.rotateX(-Math.PI / 2);
+    const flame = new THREE.Mesh(flameGeo, thrusterFlameMat);
+    flame.position.set(xNozzle, 0, -0.68);
+    jetFlame.add(flame);
+
+    const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.6, 12), flameCoreMat);
+    flameCore.rotateX(-Math.PI / 2);
+    flameCore.position.set(xNozzle, 0, -0.46);
+    jetFlame.add(flameCore);
+  });
+  torsoGroup.add(jetFlame);
+
+  // Sculpted Falcon Jet-Mecha Head
   const head = new THREE.Group();
   head.name = 'Jetzilla_Head';
-  head.position.set(0, 3.75, 0.05);
-  jetFuselage.add(head);
+  head.position.set(0, 3.76, 0.06);
+  robotGroup.add(head);
 
-  // Helmet canopy dome
-  const helmet = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.75, 0.95), whiteArmorMat);
+  const helmet = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.74, 0.94), whiteArmorMat);
   helmet.position.y = 0.25;
   head.add(helmet);
 
-  // Center green crest fin
-  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 0.85), darkGreenMat);
-  crest.position.set(0, 0.65, -0.05);
+  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.88), darkGreenMat);
+  crest.position.set(0, 0.66, -0.04);
   head.add(crest);
 
-  // Orange visor border rim
-  const orangeForehead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.16, 0.22), orangeAccentMat);
-  orangeForehead.position.set(0, 0.68, 0.15);
+  const orangeForehead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.24), orangeAccentMat);
+  orangeForehead.position.set(0, 0.68, 0.18);
   head.add(orangeForehead);
 
-  // Dark tactical cockpit visor (wrap-around visor)
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.45, 0.45), visorMat);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.44, 0.44), visorMat);
   visor.position.set(0, 0.25, 0.35);
   head.add(visor);
 
-  // Dual yellow anime robotic eyes on visor
-  [-0.28, 0.28].forEach((xEye) => {
+  [-0.27, 0.27].forEach((xEye) => {
     const eye = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.06), eyesMat);
     eye.position.set(xEye, 0.25, 0.59);
-    eye.rotation.z = xEye > 0 ? -0.15 : 0.15;
+    eye.rotation.z = xEye > 0 ? -0.16 : 0.16;
     head.add(eye);
 
     const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.07), pupilMat);
@@ -9051,147 +9331,92 @@ export function buildJetzillaModel(forceRobot: boolean = false): BrainrotModelNo
     head.add(pupil);
   });
 
-  // Orange Jet Nosecone / Beak (Pointed forward aerodynamic supersonic nosecone)
-  const noseconeGeo = new THREE.ConeGeometry(0.48, 1.05, 4);
+  const noseconeGeo = new THREE.ConeGeometry(0.46, 1.05, 4);
   noseconeGeo.rotateX(Math.PI / 2);
   noseconeGeo.rotateZ(Math.PI / 4);
   const nosecone = new THREE.Mesh(noseconeGeo, orangeBeakMat);
-  nosecone.position.set(0, 0.05, 0.85);
-  nosecone.scale.set(1.15, 0.75, 1.0);
+  nosecone.position.set(0, 0.05, 0.86);
+  nosecone.scale.set(1.12, 0.72, 1.0);
   head.add(nosecone);
 
-  // Two tall swept-back white & green ear stabilizers / tail fins
   [-0.45, 0.45].forEach((xFin) => {
     const finGroup = new THREE.Group();
     finGroup.position.set(xFin, 0.55, -0.2);
     finGroup.rotation.x = -0.38;
     finGroup.rotation.z = xFin > 0 ? -0.22 : 0.22;
 
-    const finOuter = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.35, 0.45), whiteArmorMat);
-    finOuter.position.y = 0.55;
+    const finOuter = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.38, 0.46), whiteArmorMat);
+    finOuter.position.y = 0.56;
     finGroup.add(finOuter);
 
-    const finInner = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.15, 0.32), greenArmorMat);
-    finInner.position.set(xFin > 0 ? -0.01 : 0.01, 0.55, 0);
+    const finInner = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.16, 0.32), greenArmorMat);
+    finInner.position.set(xFin > 0 ? -0.01 : 0.01, 0.56, 0);
     finGroup.add(finInner);
-
     head.add(finGroup);
   });
 
-  // 3. WIDE DELTA JET WINGS (Extending to the sides)
-  const jetWings = new THREE.Group();
-  jetWings.name = 'Jetzilla_Wings';
-  jetWings.position.set(0, 3.2, -0.35);
-
-  [-1, 1].forEach((dir) => {
-    const wingSide = new THREE.Group();
-    wingSide.position.set(dir * 1.1, 0, 0);
-
-    const wingGeo = new THREE.BoxGeometry(2.1, 0.12, 0.85);
-    const wingMesh = new THREE.Mesh(wingGeo, whiteArmorMat);
-    wingMesh.position.set(dir * 1.0, 0, -0.15);
-    wingMesh.rotation.y = dir * 0.18;
-    wingSide.add(wingMesh);
-
-    const flapGeo = new THREE.BoxGeometry(1.85, 0.08, 0.35);
-    const flapMesh = new THREE.Mesh(flapGeo, greenArmorMat);
-    flapMesh.position.set(dir * 1.0, 0, -0.45);
-    wingSide.add(flapMesh);
-
-    const tipGeo = new THREE.BoxGeometry(0.14, 0.25, 0.95);
-    const tipMesh = new THREE.Mesh(tipGeo, orangeAccentMat);
-    tipMesh.position.set(dir * 2.15, 0.05, -0.18);
-    wingSide.add(tipMesh);
-
-    jetWings.add(wingSide);
-  });
-  jetFuselage.add(jetWings);
-
-  // 4. DUAL REAR SUPERSONIC JET THRUSTERS
-  const jetFlame = new THREE.Group();
-  jetFlame.name = 'Jetzilla_Thrusters';
-  jetFlame.position.set(0, 2.9, -0.85);
-
-  [-0.42, 0.42].forEach((xNozzle) => {
-    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.45, 16), blackMechMat);
-    nozzle.rotation.x = Math.PI / 2;
-    nozzle.position.set(xNozzle, 0, 0);
-    jetFlame.add(nozzle);
-
-    const flameGeo = new THREE.ConeGeometry(0.22, 0.95, 16);
-    flameGeo.rotateX(-Math.PI / 2);
-    const flame = new THREE.Mesh(flameGeo, thrusterFlameMat);
-    flame.position.set(xNozzle, 0, -0.65);
-    jetFlame.add(flame);
-
-    const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.6, 12), flameCoreMat);
-    flameCore.rotateX(-Math.PI / 2);
-    flameCore.position.set(xNozzle, 0, -0.45);
-    jetFlame.add(flameCore);
-  });
-  jetFuselage.add(jetFlame);
-
-  // 5. ROBOT LIMBS GROUP (Arms, Legs, Pelvis)
+  // Pelvis / Crotch Armor + Side Hip Skirts
   const robotLimbsGroup = new THREE.Group();
   robotLimbsGroup.name = 'Jetzilla_Limbs';
-  mainGroup.add(robotLimbsGroup);
+  robotGroup.add(robotLimbsGroup);
 
-  // Pelvis / Crotch Armor
-  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.6, 0.75), whiteArmorMat);
-  pelvis.position.set(0, 2.1, 0);
+  const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.56, 0.76), whiteArmorMat);
+  pelvis.position.set(0, 2.08, 0);
   robotLimbsGroup.add(pelvis);
 
-  const crotchPlate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 0.22), whiteArmorMat);
-  crotchPlate.position.set(0, 1.95, 0.38);
+  const crotchPlate = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.22), greenArmorMat);
+  crotchPlate.position.set(0, 1.94, 0.38);
   robotLimbsGroup.add(crotchPlate);
 
-  // ARMS (Left & Right)
+  // Articulated Mecha Arms with Wing-Blades
   const armL = new THREE.Group();
   armL.name = 'Jetzilla_ArmL';
-  armL.position.set(-1.25, 3.1, 0);
-
+  armL.position.set(-1.26, 3.12, 0);
   const armR = new THREE.Group();
   armR.name = 'Jetzilla_ArmR';
-  armR.position.set(1.25, 3.1, 0);
+  armR.position.set(1.26, 3.12, 0);
 
   [armL, armR].forEach((arm, idx) => {
-    const isRight = idx === 1;
-    const sign = isRight ? 1 : -1;
+    const sign = idx === 1 ? 1 : -1;
 
-    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), whiteArmorMat);
-    shoulder.position.set(sign * 0.15, 0, 0);
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.58, 0.62), whiteArmorMat);
+    shoulder.position.set(sign * 0.16, 0.04, 0);
     arm.add(shoulder);
+    const shoulderTrim = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.14, 0.66), orangeAccentMat);
+    shoulderTrim.position.set(sign * 0.16, 0.3, 0);
+    shoulderTrim.rotation.z = -sign * 0.16;
+    arm.add(shoulderTrim);
 
-    const bicep = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.75, 0.52), greenArmorMat);
-    bicep.position.set(sign * 0.15, -0.55, 0);
+    const bicep = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.48), greenArmorMat);
+    bicep.position.set(sign * 0.16, -0.54, 0);
     arm.add(bicep);
 
-    const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 12), blackMechMat);
+    const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.46, 12), blackMechMat);
     elbow.rotation.z = Math.PI / 2;
-    elbow.position.set(sign * 0.15, -0.95, 0);
+    elbow.position.set(sign * 0.16, -0.94, 0);
     arm.add(elbow);
 
-    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.95, 0.58), whiteArmorMat);
-    forearm.position.set(sign * 0.15, -1.5, 0);
+    const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.94, 0.58), whiteArmorMat);
+    forearm.position.set(sign * 0.16, -1.48, 0);
     arm.add(forearm);
 
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.35), orangeAccentMat);
-    stripe.position.set(sign * 0.44, -1.5, 0);
-    arm.add(stripe);
+    const wingBlade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.88, 0.34), orangeAccentMat);
+    wingBlade.position.set(sign * 0.46, -1.46, -0.04);
+    arm.add(wingBlade);
 
     const palm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.42), blackMechMat);
-    palm.position.set(sign * 0.15, -2.05, 0);
+    palm.position.set(sign * 0.16, -2.02, 0);
     arm.add(palm);
 
     [-0.14, 0, 0.14].forEach((fOffset) => {
-      const finger = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.42, 0.12), blackMechMat);
-      finger.position.set(sign * 0.15 + fOffset, -2.3, 0.12);
-      finger.rotation.x = 0.25;
+      const finger = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.4, 0.12), blackMechMat);
+      finger.position.set(sign * 0.16 + fOffset, -2.26, 0.12);
+      finger.rotation.x = 0.24;
       arm.add(finger);
     });
 
-    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.35, 0.12), blackMechMat);
-    thumb.position.set(sign * (0.15 - sign * 0.18), -2.25, -0.1);
+    const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.34, 0.12), metalJointMat);
+    thumb.position.set(sign * (0.16 - sign * 0.18), -2.2, -0.1);
     thumb.rotation.z = -sign * 0.3;
     arm.add(thumb);
   });
@@ -9199,67 +9424,74 @@ export function buildJetzillaModel(forceRobot: boolean = false): BrainrotModelNo
   robotLimbsGroup.add(armL);
   robotLimbsGroup.add(armR);
 
-  // LEGS (Left & Right)
+  // Articulated Turbine Mecha Legs
   const legL = new THREE.Group();
   legL.name = 'Jetzilla_LegL';
-  legL.position.set(-0.62, 1.95, 0);
-
+  legL.position.set(-0.6, 1.94, 0);
   const legR = new THREE.Group();
   legR.name = 'Jetzilla_LegR';
-  legR.position.set(0.62, 1.95, 0);
+  legR.position.set(0.6, 1.94, 0);
 
-  [legL, legR].forEach((leg) => {
-    const hip = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.35, 12), blackMechMat);
+  [legL, legR].forEach((leg, idx) => {
+    const sign = idx === 1 ? 1 : -1;
+    const hip = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.36, 12), blackMechMat);
     hip.rotation.z = Math.PI / 2;
-    hip.position.set(0, 0, 0);
     leg.add(hip);
 
-    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.58), greenArmorMat);
-    thigh.position.set(0, -0.45, 0);
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.84, 0.56), greenArmorMat);
+    thigh.position.set(0, -0.44, 0);
     leg.add(thigh);
 
     const knee = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.3, 0.65), blackMechMat);
-    knee.position.set(0, -0.95, 0.05);
+    knee.position.set(0, -0.94, 0.05);
     leg.add(knee);
 
     const kneeTab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.16, 0.22), orangeAccentMat);
-    kneeTab.position.set(0, -0.95, 0.35);
+    kneeTab.position.set(0, -0.94, 0.35);
     leg.add(kneeTab);
 
-    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.05, 0.65), whiteArmorMat);
-    shin.position.set(0, -1.55, 0);
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.64, 1.04, 0.64), whiteArmorMat);
+    shin.position.set(0, -1.52, 0);
     leg.add(shin);
 
-    const shinStripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.95, 0.08), greenArmorMat);
-    shinStripe.position.set(0, -1.55, 0.34);
+    const shinStripe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.94, 0.08), greenArmorMat);
+    shinStripe.position.set(0, -1.52, 0.34);
     leg.add(shinStripe);
 
+    const legFin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.72, 0.38), darkGreenMat);
+    legFin.position.set(sign * 0.36, -1.48, -0.06);
+    leg.add(legFin);
+
     const ankleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.68), orangeAccentMat);
-    ankleTrim.position.set(0, -2.05, 0);
+    ankleTrim.position.set(0, -2.02, 0);
     leg.add(ankleTrim);
 
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.28, 1.05), greenArmorMat);
-    foot.position.set(0, -2.25, 0.18);
+    foot.position.set(0, -2.22, 0.18);
     leg.add(foot);
 
     const footWhiteToe = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.45), whiteArmorMat);
-    footWhiteToe.position.set(0, -2.25, 0.52);
+    footWhiteToe.position.set(0, -2.22, 0.52);
     leg.add(footWhiteToe);
 
     const sole = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.08, 1.05), orangeAccentMat);
-    sole.position.set(0, -2.4, 0.18);
+    sole.position.set(0, -2.38, 0.18);
     leg.add(sole);
   });
 
   robotLimbsGroup.add(legL);
   robotLimbsGroup.add(legR);
 
-  // If forceRobot is true, limbs are fully visible and deployed
+  // Toggle flight jet vs mecha robot mode
   if (forceRobot) {
-    robotLimbsGroup.scale.set(1, 1, 1);
+    jzJetGroup.visible = false;
+    robotGroup.visible = true;
+  } else {
+    jzJetGroup.visible = true;
+    robotGroup.visible = false;
   }
 
-  // Aura particles (Eternal Red/Orange plasma aura as in reference image)
+  // Aura particles (Eternal Red/Orange plasma aura)
   const pCount = 38;
   const pGeo = new THREE.BufferGeometry();
   const pPos = new Float32Array(pCount * 3);
@@ -9282,11 +9514,16 @@ export function buildJetzillaModel(forceRobot: boolean = false): BrainrotModelNo
 
   return {
     mainGroup,
+    jzJetGroup,
+    robotGroup,
+    gzTorso: torsoGroup,
     head,
     armL,
     armR,
     legL,
     legR,
+    wingL,
+    wingR,
     jetFlame,
     robotLimbsGroup,
     auraParticles,
@@ -13068,5 +13305,581 @@ export function buildTimerOctopusiModel(isBaseDisplay = false): BrainrotModelNod
     auraParticles,
   };
 }
+
+// ========================================================
+// 47. SUPER CANNONE (High-Tier Eternal - $215M/s)
+// 3-Headed Crimson/Gunmetal Armored Siege Cart ("Carretilla") with 3 Mouth Bomb-Cannons,
+// 3 Long Sloped Dorsal Siege Cannons, Side Louver Armor Skirts, & Twin Rear Spiked Wheels!
+// Compact wide siege stance: shorter height (~3.85u), wider chassis (~2.9u)
+// ========================================================
+export function buildSuperCannoneModel(isBaseDisplay = false): BrainrotModelNodes {
+  const mainGroup = new THREE.Group();
+  mainGroup.name = 'SuperCannone_Root';
+
+  const armorRedMat = new THREE.MeshStandardMaterial({
+    color: 0xdc2626, // Crimson Armored Plate Red
+    roughness: 0.4,
+    metalness: 0.25,
+  });
+  const brightRedMat = new THREE.MeshStandardMaterial({
+    color: 0xef4444, // Highlight Red Armor & Wheel Hubcaps
+    roughness: 0.36,
+    metalness: 0.22,
+  });
+  const darkGunmetalMat = new THREE.MeshStandardMaterial({
+    color: 0x334155, // Dark Gunmetal / Slate Steel Cart & Cannons
+    roughness: 0.34,
+    metalness: 0.72,
+  });
+  const deepSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x1e293b, // Deep Charcoal Steel Barrel Collars & Armor Frames
+    roughness: 0.44,
+    metalness: 0.65,
+  });
+  const boreBlackMat = new THREE.MeshBasicMaterial({
+    color: 0x090b0e, // Deep Cannon Bore Void
+  });
+  const silverSpikeMat = new THREE.MeshStandardMaterial({
+    color: 0xcbd5e1, // Sharp Metallic Silver Horns, Spikes & Rear Axle
+    roughness: 0.22,
+    metalness: 0.85,
+  });
+  const clawOrangeMat = new THREE.MeshStandardMaterial({
+    color: 0xea580c, // Copper-Orange Snout Studs & Paw Claws
+    roughness: 0.35,
+    metalness: 0.3,
+  });
+  const eyeYellowMat = new THREE.MeshBasicMaterial({
+    color: 0xfacc15, // Fierce Glowing Yellow Angry Eyes
+  });
+  const fangWhiteMat = new THREE.MeshStandardMaterial({
+    color: 0xf8fafc, // Crisp White Roaring Fangs
+    roughness: 0.35,
+    metalness: 0.05,
+  });
+  const bombIronMat = new THREE.MeshStandardMaterial({
+    color: 0x111827, // Dark Cast-Iron Bomb Shell
+    roughness: 0.4,
+    metalness: 0.8,
+  });
+
+  // -------------------------------------------------------
+  // 1. WIDE & COMPACT SLOPED ARMORED SIEGE CART BODY ("LA CARRETILLA")
+  // -------------------------------------------------------
+  const cartGroup = new THREE.Group();
+  mainGroup.add(cartGroup);
+
+  // Extruded beveled trapezoidal wedge hull (lower profile, wider 2.38u beam)
+  const hullShape = new THREE.Shape();
+  hullShape.moveTo(-0.18, 1.25); // Front bottom
+  hullShape.lineTo(1.52, 0.82);  // Rear bottom above axle
+  hullShape.lineTo(1.68, 1.88);  // Rear upper tail deck
+  hullShape.lineTo(0.24, 3.02);  // Lower front cannon-deck crest
+  hullShape.lineTo(-0.18, 2.86); // Front shoulder brow
+  hullShape.closePath();
+
+  const hullGeo = new THREE.ExtrudeGeometry(hullShape, {
+    depth: 2.38,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.05,
+    bevelSegments: 2,
+  });
+  hullGeo.translate(0, 0, -1.19);
+  hullGeo.rotateY(Math.PI / 2);
+  const hullMesh = new THREE.Mesh(hullGeo, darkGunmetalMat);
+  hullMesh.castShadow = true;
+  hullMesh.receiveShadow = true;
+  cartGroup.add(hullMesh);
+
+  // Lower Rear Wheel-Bay Chassis Block & Crimson Rear Plate
+  const rearLowerBay = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.92, 0.92), deepSteelMat);
+  rearLowerBay.position.set(0, 1.18, -1.24);
+  rearLowerBay.castShadow = true;
+  cartGroup.add(rearLowerBay);
+
+  const rearCrimsonShield = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.76, 0.22), armorRedMat);
+  rearCrimsonShield.position.set(0, 1.32, -1.7);
+  cartGroup.add(rearCrimsonShield);
+
+  // Sloped Crimson Trim Rails & Copper/Red Stud Rivets along the Cart Roof Slope
+  [-1.12, 1.12].forEach((rx) => {
+    const roofRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1.92), deepSteelMat);
+    roofRail.position.set(rx, 2.48, -0.92);
+    roofRail.rotation.x = 0.68;
+    cartGroup.add(roofRail);
+
+    for (let s = 0; s < 5; s++) {
+      const t = s / 4;
+      const stud = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.11), brightRedMat);
+      stud.position.set(rx, 2.94 - t * 1.04, -0.26 - t * 1.28);
+      cartGroup.add(stud);
+    }
+  });
+
+  // Left & Right Wide Angled Dark-Steel Side Armor Skirts with 4 Recessed Crimson Vent Louvers
+  [-1.34, 1.34].forEach((sx, sideIdx) => {
+    const skirtGroup = new THREE.Group();
+    skirtGroup.position.set(sx, 1.88, -0.58);
+    skirtGroup.rotation.z = sideIdx === 0 ? 0.1 : -0.1;
+    skirtGroup.rotation.x = 0.2;
+    cartGroup.add(skirtGroup);
+
+    const skirtPlate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.18, 1.48), deepSteelMat);
+    skirtPlate.castShadow = true;
+    skirtPlate.receiveShadow = true;
+    skirtGroup.add(skirtPlate);
+
+    const skirtInner = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.98, 1.28), darkGunmetalMat);
+    skirtGroup.add(skirtInner);
+
+    for (let v = 0; v < 4; v++) {
+      const vz = 0.42 - v * 0.28;
+      const vent = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.2, 0.18), armorRedMat);
+      vent.position.set(0, 0.24, vz);
+      skirtGroup.add(vent);
+    }
+
+    [-0.12, -0.34].forEach((ry) => {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.07, 1.24), deepSteelMat);
+      rib.position.set(0, ry, 0);
+      skirtGroup.add(rib);
+    });
+  });
+
+  // -------------------------------------------------------
+  // 2. THREE MASSIVE SLOPED DORSAL SIEGE CANNONS (Lower, wider stance ~3.85u peak height)
+  // -------------------------------------------------------
+  [-0.92, 0, 0.92].forEach((cx, cIdx) => {
+    const dorsalCannon = new THREE.Group();
+    const deckY = cIdx === 1 ? 2.86 : 2.92;
+    dorsalCannon.position.set(cx, deckY, -0.62);
+    dorsalCannon.rotation.x = 1.04; // Flatter aggressive forward pitch (~30 deg elevation)
+    cartGroup.add(dorsalCannon);
+
+    const mountBracket = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.28, 0.38), deepSteelMat);
+    mountBracket.position.set(0, -0.15, -0.16);
+    dorsalCannon.add(mountBracket);
+
+    const breechDome = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), darkGunmetalMat);
+    breechDome.scale.set(1, 0.88, 1);
+    breechDome.position.set(0, -1.04, 0);
+    breechDome.castShadow = true;
+    dorsalCannon.add(breechDome);
+
+    const breechFlange = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.14, 14), deepSteelMat);
+    breechFlange.position.set(0, -0.88, 0);
+    dorsalCannon.add(breechFlange);
+
+    const mainBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.31, 1.94, 14), darkGunmetalMat);
+    mainBarrel.position.set(0, 0.06, 0);
+    mainBarrel.castShadow = true;
+    dorsalCannon.add(mainBarrel);
+
+    [-0.54, -0.18, 0.2, 0.58].forEach((by, bIdx) => {
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 14), deepSteelMat);
+      collar.position.set(0, by, 0);
+      dorsalCannon.add(collar);
+
+      if (bIdx === 1 || bIdx === 2) {
+        const redStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 12), armorRedMat);
+        redStripe.position.set(0, by + 0.11, 0);
+        dorsalCannon.add(redStripe);
+      }
+    });
+
+    if (cIdx !== 1) {
+      const sideSign = cIdx === 0 ? -1 : 1;
+      const trunnion = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.16, 10), deepSteelMat);
+      trunnion.rotation.z = Math.PI / 2;
+      trunnion.position.set(sideSign * 0.3, -0.25, 0);
+      dorsalCannon.add(trunnion);
+
+      for (let g = 0; g < 6; g++) {
+        const ang = (g / 6) * Math.PI * 2;
+        const gSpike = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 4), silverSpikeMat);
+        gSpike.position.set(sideSign * 0.34, -0.25 + Math.cos(ang) * 0.2, Math.sin(ang) * 0.2);
+        gSpike.rotation.x = ang;
+        dorsalCannon.add(gSpike);
+      }
+    }
+
+    const muzzleCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.25, 0.24, 14), deepSteelMat);
+    muzzleCrown.position.set(0, 1.06, 0);
+    muzzleCrown.castShadow = true;
+    dorsalCannon.add(muzzleCrown);
+
+    const muzzleLip = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.05, 8, 14), darkGunmetalMat);
+    muzzleLip.rotation.x = Math.PI / 2;
+    muzzleLip.position.set(0, 1.18, 0);
+    dorsalCannon.add(muzzleLip);
+
+    const dorsalBore = new THREE.Mesh(new THREE.CircleGeometry(0.18, 12), boreBlackMat);
+    dorsalBore.rotation.x = -Math.PI / 2;
+    dorsalBore.position.set(0, 1.19, 0);
+    dorsalCannon.add(dorsalBore);
+  });
+
+  // -------------------------------------------------------
+  // 3. GIANT CIRCULAR REAR SPIKED ARMORED WHEELS (scWheels, radius = 0.68 -> y = 0.0 flush!)
+  // -------------------------------------------------------
+  const scWheels: THREE.Group[] = [];
+
+  const rearAxle = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.58, 12), silverSpikeMat);
+  rearAxle.rotation.z = Math.PI / 2;
+  rearAxle.position.set(0, 0.68, -1.24);
+  rearAxle.castShadow = true;
+  cartGroup.add(rearAxle);
+
+  const axleDiff = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.48, 0.48), armorRedMat);
+  axleDiff.position.set(0, 0.68, -1.24);
+  cartGroup.add(axleDiff);
+
+  [-1.18, 1.18].forEach((wx, wIdx) => {
+    const outerSign = wIdx === 0 ? -1 : 1;
+
+    const fenderGroup = new THREE.Group();
+    fenderGroup.position.set(wx, 0.68, -1.24);
+    cartGroup.add(fenderGroup);
+
+    const fenderHood = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.56, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.95), armorRedMat);
+    fenderHood.rotation.z = Math.PI / 2;
+    fenderHood.castShadow = true;
+    fenderGroup.add(fenderHood);
+
+    const fenderTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.83, 0.83, 0.12, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.95), deepSteelMat);
+    fenderTrim.rotation.z = Math.PI / 2;
+    fenderTrim.position.x = outerSign * 0.24;
+    fenderGroup.add(fenderTrim);
+
+    [-0.55, -0.05, 0.45, 0.92].forEach((ang) => {
+      const fSpike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 4), silverSpikeMat);
+      fSpike.position.set(outerSign * 0.1, Math.cos(ang) * 0.87, -Math.sin(ang) * 0.87);
+      fSpike.rotation.x = -ang;
+      fenderGroup.add(fSpike);
+    });
+
+    const wheelGroup = new THREE.Group();
+    wheelGroup.position.set(wx, 0.68, -1.24);
+    cartGroup.add(wheelGroup);
+    scWheels.push(wheelGroup);
+
+    const wheelRim = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.46, 18), darkGunmetalMat);
+    wheelRim.rotation.z = Math.PI / 2;
+    wheelRim.castShadow = true;
+    wheelGroup.add(wheelRim);
+
+    const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.5, 16), brightRedMat);
+    hubCap.rotation.z = Math.PI / 2;
+    wheelGroup.add(hubCap);
+
+    const axleCap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.58, 8), deepSteelMat);
+    axleCap.rotation.z = Math.PI / 2;
+    wheelGroup.add(axleCap);
+
+    const spikeCount = 10;
+    for (let k = 0; k < spikeCount; k++) {
+      const theta = (k / spikeCount) * Math.PI * 2;
+      const treadSpike = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.2, 4), armorRedMat);
+      treadSpike.position.set(0, Math.cos(theta) * 0.72, Math.sin(theta) * 0.72);
+      treadSpike.rotation.x = theta;
+      wheelGroup.add(treadSpike);
+
+      const lugBolt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.08), silverSpikeMat);
+      lugBolt.position.set(0, Math.cos(theta) * 0.35, Math.sin(theta) * 0.35);
+      wheelGroup.add(lugBolt);
+    }
+  });
+
+  // -------------------------------------------------------
+  // 4. THREE WIDER FUSED FRONT UNITS (Shorter Heavy Legs + Wide Roaring Heads)
+  // -------------------------------------------------------
+  const scHeads: THREE.Group[] = [];
+  const scLegs: THREE.Group[] = [];
+  const scFlashes: THREE.Group[] = [];
+  const scBombs: THREE.Group[] = [];
+
+  const unitOffsetsX = [-0.95, 0, 0.95];
+  const headHeightsY = [2.62, 2.54, 2.62];
+  const unitOffsetsZ = [0.22, 0.34, 0.22];
+
+  unitOffsetsX.forEach((ux, idx) => {
+    const uz = unitOffsetsZ[idx];
+    const headBaseY = headHeightsY[idx];
+
+    // --- A. SHORT STOUT ARMORED FRONT LEG (y = 0.0 to 1.48) ---
+    const legRoot = new THREE.Group();
+    legRoot.position.set(ux, 1.48, uz);
+    mainGroup.add(legRoot);
+    scLegs.push(legRoot);
+
+    const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.44, 0.76), brightRedMat);
+    thigh.position.set(0, -0.22, 0);
+    thigh.castShadow = true;
+    legRoot.add(thigh);
+
+    const kneeArmor = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.3, 0.84), darkGunmetalMat);
+    kneeArmor.position.set(0, -0.52, 0.04);
+    kneeArmor.castShadow = true;
+    legRoot.add(kneeArmor);
+
+    [-0.39, 0.39].forEach((sx) => {
+      const sp1 = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), silverSpikeMat);
+      sp1.position.set(sx, -0.52, 0.14);
+      sp1.rotation.z = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      legRoot.add(sp1);
+      const sp2 = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 4), silverSpikeMat);
+      sp2.position.set(sx, -0.52, -0.14);
+      sp2.rotation.z = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      legRoot.add(sp2);
+    });
+
+    const shin = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.46, 0.78), armorRedMat);
+    shin.position.set(0, -0.88, 0.06);
+    shin.castShadow = true;
+    legRoot.add(shin);
+
+    const ankleCuff = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.15, 0.84), deepSteelMat);
+    ankleCuff.position.set(0, -1.12, 0.1);
+    legRoot.add(ankleCuff);
+
+    const pawMain = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.32, 0.96), silverSpikeMat);
+    pawMain.position.set(0, -1.32, 0.2);
+    pawMain.castShadow = true;
+    legRoot.add(pawMain);
+
+    [-0.24, 0, 0.24].forEach((tx) => {
+      const toe = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.22, 0.26), darkGunmetalMat);
+      toe.position.set(tx, -1.37, 0.68);
+      legRoot.add(toe);
+
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.26, 4), clawOrangeMat);
+      claw.rotation.x = Math.PI * 0.42;
+      claw.position.set(tx, -1.39, 0.86);
+      legRoot.add(claw);
+    });
+
+    // --- B. COMPACT SPIKED STEEL CHEST / NECK COLUMN ---
+    const chestCollar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.72, 0.86), darkGunmetalMat);
+    chestCollar.position.set(ux, 1.86, uz + 0.04);
+    chestCollar.castShadow = true;
+    mainGroup.add(chestCollar);
+
+    const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.56, 0.24), armorRedMat);
+    chestPlate.position.set(ux, 1.86, uz + 0.44);
+    mainGroup.add(chestPlate);
+
+    [-0.24, 0, 0.24].forEach((rx) => {
+      const chestSpike = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.18, 4), silverSpikeMat);
+      chestSpike.rotation.x = Math.PI / 2;
+      chestSpike.position.set(ux + rx, 2.02, uz + 0.56);
+      mainGroup.add(chestSpike);
+    });
+
+    const neckBlock = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.32, 0.76), deepSteelMat);
+    neckBlock.position.set(ux, 2.28, uz + 0.06);
+    mainGroup.add(neckBlock);
+
+    // --- C. WIDER ARTICULATED MONSTER HEAD WITH MOUTH BOMB-CANNON ---
+    const headRoot = new THREE.Group();
+    headRoot.position.set(ux, headBaseY, uz + 0.18);
+    mainGroup.add(headRoot);
+    scHeads.push(headRoot);
+
+    const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.72, 0.76), deepSteelMat);
+    cranium.position.set(0, 0.18, -0.06);
+    cranium.castShadow = true;
+    headRoot.add(cranium);
+
+    const upperSnout = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.3, 0.86), brightRedMat);
+    upperSnout.position.set(0, 0.3, 0.48);
+    upperSnout.castShadow = true;
+    headRoot.add(upperSnout);
+
+    const snoutCrest = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.14, 0.72), darkGunmetalMat);
+    snoutCrest.position.set(0, 0.48, 0.38);
+    headRoot.add(snoutCrest);
+
+    [-0.26, 0, 0.26].forEach((rvx) => {
+      const rivet = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), clawOrangeMat);
+      rivet.position.set(rvx, 0.3, 0.92);
+      headRoot.add(rivet);
+    });
+    [-0.39, 0.39].forEach((svx) => {
+      [0.25, 0.55].forEach((svz) => {
+        const sideRivet = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), clawOrangeMat);
+        sideRivet.position.set(svx, 0.28, svz);
+        headRoot.add(sideRivet);
+      });
+    });
+
+    [-0.4, 0.4].forEach((ex, eIdx) => {
+      const eye = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.13, 0.22), eyeYellowMat);
+      eye.position.set(ex, 0.36, 0.22);
+      eye.rotation.x = eIdx === 0 ? -0.18 : 0.18;
+      headRoot.add(eye);
+    });
+
+    [-0.3, 0.3].forEach((hx, hIdx) => {
+      const horn1 = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.48, 4), silverSpikeMat);
+      horn1.position.set(hx, 0.74, -0.02);
+      horn1.rotation.x = -0.38;
+      horn1.rotation.z = hIdx === 0 ? 0.22 : -0.22;
+      headRoot.add(horn1);
+
+      const horn2 = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.36, 4), silverSpikeMat);
+      horn2.position.set(hx * 1.15, 0.66, -0.26);
+      horn2.rotation.x = -0.68;
+      horn2.rotation.z = hIdx === 0 ? 0.35 : -0.35;
+      headRoot.add(horn2);
+    });
+
+    const lowerJaw = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.22, 0.84), armorRedMat);
+    lowerJaw.position.set(0, -0.24, 0.44);
+    lowerJaw.castShadow = true;
+    headRoot.add(lowerJaw);
+
+    const jawTrim = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.09, 0.88), deepSteelMat);
+    jawTrim.position.set(0, -0.33, 0.44);
+    headRoot.add(jawTrim);
+
+    const mouthCavity = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.34, 0.56), boreBlackMat);
+    mouthCavity.position.set(0, 0.02, 0.35);
+    headRoot.add(mouthCavity);
+
+    [-0.27, -0.13, 0.13, 0.27].forEach((tx) => {
+      const topFang = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 4), fangWhiteMat);
+      topFang.rotation.z = Math.PI;
+      topFang.position.set(tx, 0.13, 0.78);
+      headRoot.add(topFang);
+
+      const botFang = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.13, 4), fangWhiteMat);
+      botFang.position.set(tx, -0.11, 0.78);
+      headRoot.add(botFang);
+    });
+
+    // --- STEPPED BOMB-CANNON PROTRUDING OUT OF EACH MOUTH ---
+    const mouthCannon = new THREE.Group();
+    mouthCannon.position.set(0, 0.02, 0.48);
+    headRoot.add(mouthCannon);
+
+    const cStage1Geo = new THREE.CylinderGeometry(0.26, 0.26, 0.36, 14);
+    cStage1Geo.rotateX(Math.PI / 2);
+    const cStage1 = new THREE.Mesh(cStage1Geo, deepSteelMat);
+    cStage1.position.z = 0.12;
+    mouthCannon.add(cStage1);
+
+    const cStage2Geo = new THREE.CylinderGeometry(0.22, 0.24, 0.42, 14);
+    cStage2Geo.rotateX(Math.PI / 2);
+    const cStage2 = new THREE.Mesh(cStage2Geo, darkGunmetalMat);
+    cStage2.position.z = 0.42;
+    cStage2.castShadow = true;
+    mouthCannon.add(cStage2);
+
+    const cMuzzleGeo = new THREE.CylinderGeometry(0.25, 0.21, 0.2, 14);
+    cMuzzleGeo.rotateX(Math.PI / 2);
+    const cMuzzle = new THREE.Mesh(cMuzzleGeo, deepSteelMat);
+    cMuzzle.position.z = 0.68;
+    mouthCannon.add(cMuzzle);
+
+    const cBore = new THREE.Mesh(new THREE.CircleGeometry(0.16, 14), boreBlackMat);
+    cBore.position.z = 0.785;
+    mouthCannon.add(cBore);
+
+    const cEmber = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xf97316 })
+    );
+    cEmber.position.z = 0.7;
+    mouthCannon.add(cEmber);
+
+    const flashGroup = new THREE.Group();
+    flashGroup.position.set(0, 0, 0.86);
+    flashGroup.visible = false;
+    mouthCannon.add(flashGroup);
+
+    const flashCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.26, 10, 10),
+      new THREE.MeshBasicMaterial({ color: 0xfef08a })
+    );
+    flashGroup.add(flashCore);
+
+    const flashJetGeo = new THREE.ConeGeometry(0.32, 0.78, 8);
+    flashJetGeo.rotateX(Math.PI / 2);
+    const flashJet = new THREE.Mesh(
+      flashJetGeo,
+      new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 })
+    );
+    flashJet.position.z = 0.28;
+    flashGroup.add(flashJet);
+
+    const flashRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.34, 0.05, 8, 16),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.85 })
+    );
+    flashRing.position.z = 0.14;
+    flashGroup.add(flashRing);
+    scFlashes.push(flashGroup);
+
+    const bombGroup = new THREE.Group();
+    bombGroup.position.set(0, 0, 0.82);
+    bombGroup.visible = false;
+    mouthCannon.add(bombGroup);
+
+    const bombSphere = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), bombIronMat);
+    bombGroup.add(bombSphere);
+
+    const bombBand = new THREE.Mesh(
+      new THREE.TorusGeometry(0.175, 0.03, 6, 12),
+      new THREE.MeshBasicMaterial({ color: 0xef4444 })
+    );
+    bombGroup.add(bombBand);
+
+    const fuseSpark = new THREE.Mesh(
+      new THREE.SphereGeometry(0.09, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    fuseSpark.position.set(0, 0.2, -0.04);
+    bombGroup.add(fuseSpark);
+    scBombs.push(bombGroup);
+  });
+
+  // -------------------------------------------------------
+  // 5. ETERNAL CRIMSON-FIRE AURA PARTICLES
+  // -------------------------------------------------------
+  const aGeo = new THREE.BufferGeometry();
+  const aCount = isBaseDisplay ? 46 : 30;
+  const aPos = new Float32Array(aCount * 3);
+  for (let i = 0; i < aCount; i++) {
+    const a = (i / aCount) * Math.PI * 2;
+    const r = 1.9 + Math.random() * 0.7;
+    aPos[i * 3] = Math.cos(a) * r;
+    aPos[i * 3 + 1] = 0.35 + Math.random() * 3.4;
+    aPos[i * 3 + 2] = Math.sin(a) * r - 0.35;
+  }
+  aGeo.setAttribute('position', new THREE.BufferAttribute(aPos, 3));
+  const auraParticles = new THREE.Points(
+    aGeo,
+    new THREE.PointsMaterial({
+      color: 0xef4444,
+      size: 0.3,
+      transparent: true,
+      opacity: 0.92,
+    })
+  );
+  mainGroup.add(auraParticles);
+
+  return {
+    mainGroup,
+    scHeads,
+    scLegs,
+    scWheels,
+    scCartGroup: cartGroup,
+    scFlashes,
+    scBombs,
+    auraParticles,
+  };
+}
+
 
 
